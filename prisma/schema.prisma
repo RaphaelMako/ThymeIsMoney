@@ -97,23 +97,17 @@ model Category {
   name         String
   color        String?
   plaidPrimary String? // Plaid personal_finance_category.primary this maps to
-  group        BudgetGroup @default(NEEDS)
-  // Subcategories: a parent's budget is the sum of its children's
-  parentId     String?
-  sortOrder    Int      @default(0)
   createdAt    DateTime @default(now())
 
   user             User?                 @relation(fields: [userId], references: [id], onDelete: Cascade)
-  parent           Category?             @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Cascade)
-  children         Category[]            @relation("CategoryTree")
   mappings         CategoryMapping[]
   transactions     Transaction[]
   budgetCategories BudgetCategory[]
+  childOf          BudgetCategory[]      @relation("BudgetCategoryParent")
   eventsFrom       CategorizationEvent[] @relation("fromCategory")
   eventsTo         CategorizationEvent[] @relation("toCategory")
 
   @@unique([userId, name])
-  @@index([userId, parentId])
 }
 
 /// Which Plaid detailed categories feed a user category. A given Plaid
@@ -197,6 +191,8 @@ enum BudgetGroup {
   NEEDS
   WANTS
   SAVINGS
+  /// Holding pen for categories the user hasn't placed yet
+  OTHER
 }
 
 model BudgetProfile {
@@ -217,16 +213,24 @@ model BudgetProfile {
   budgetCategories BudgetCategory[]
 }
 
-/// Per-category limit within a profile. The group lives on Category, so a
-/// category can't disagree with itself across profiles.
+/// A category's placement and limit *within one profile*. Groups and nesting
+/// live here rather than on Category, so a user can keep several competing
+/// categorisations — Uber as a Want in one profile, under Transportation in
+/// Needs in another. Every profile holds a row for every category; unplaced
+/// ones sit in OTHER.
 model BudgetCategory {
-  id              String  @id @default(cuid())
-  budgetProfileId String
-  categoryId      String
-  monthlyLimit    Decimal @db.Decimal(14, 2)
+  id               String      @id @default(cuid())
+  budgetProfileId  String
+  categoryId       String
+  group            BudgetGroup @default(OTHER)
+  parentCategoryId String?
+  sortOrder        Int         @default(0)
+  monthlyLimit     Decimal     @default(0) @db.Decimal(14, 2)
 
-  budgetProfile BudgetProfile @relation(fields: [budgetProfileId], references: [id], onDelete: Cascade)
-  category      Category      @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  budgetProfile  BudgetProfile @relation(fields: [budgetProfileId], references: [id], onDelete: Cascade)
+  category       Category      @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  parentCategory Category?     @relation("BudgetCategoryParent", fields: [parentCategoryId], references: [id], onDelete: SetNull)
 
   @@unique([budgetProfileId, categoryId])
+  @@index([budgetProfileId, group])
 }

@@ -1,5 +1,8 @@
 import type { BudgetGroup } from "@prisma/client";
 
+/** The three real groups; OTHER is only a holding pen for unplaced categories. */
+export type CoreGroup = Exclude<BudgetGroup, "OTHER">;
+
 // Default bucketing of Plaid personal-finance categories into 50/30/20 groups.
 // Users will be able to reassign categories later; this seeds the initial budget.
 const NEEDS = new Set([
@@ -24,13 +27,13 @@ const WANTS = new Set([
 /** Transfers out (to savings, investments, CDs) count toward the savings group. */
 const SAVINGS = new Set(["TRANSFER_OUT"]);
 
-export const GROUP_SHARE: Record<BudgetGroup, number> = {
+export const GROUP_SHARE: Record<CoreGroup, number> = {
   NEEDS: 0.5,
   WANTS: 0.3,
   SAVINGS: 0.2,
 };
 
-export function groupForPlaidCategory(primary: string | null): BudgetGroup | null {
+export function groupForPlaidCategory(primary: string | null): CoreGroup | null {
   if (!primary) return null;
   if (NEEDS.has(primary)) return "NEEDS";
   if (WANTS.has(primary)) return "WANTS";
@@ -40,7 +43,7 @@ export function groupForPlaidCategory(primary: string | null): BudgetGroup | nul
 
 export type CategoryLimit = {
   plaidPrimary: string;
-  group: BudgetGroup;
+  group: CoreGroup;
   monthlyLimit: number;
 };
 
@@ -53,14 +56,14 @@ export function buildCategoryLimits(
   monthlyIncome: number,
   averagesByPlaidPrimary: Map<string, number>
 ): CategoryLimit[] {
-  const groups: Record<BudgetGroup, string[]> = {
+  const groups: Record<CoreGroup, string[]> = {
     NEEDS: [...NEEDS],
     WANTS: [...WANTS],
     SAVINGS: [...SAVINGS],
   };
 
   const limits: CategoryLimit[] = [];
-  for (const [group, categories] of Object.entries(groups) as [BudgetGroup, string[]][]) {
+  for (const [group, categories] of Object.entries(groups) as [CoreGroup, string[]][]) {
     const allocation = monthlyIncome * GROUP_SHARE[group];
     const avgSum = categories.reduce((s, c) => s + (averagesByPlaidPrimary.get(c) ?? 0), 0);
     for (const plaidPrimary of categories) {

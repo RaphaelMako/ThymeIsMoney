@@ -66,12 +66,30 @@ export default function BudgetTypeCard({ split }: { split: Split }) {
                     data={data}
                     dataKey="value"
                     nameKey="label"
-                    innerRadius="58%"
-                    outerRadius="92%"
+                    innerRadius="55%"
+                    outerRadius="95%"
                     paddingAngle={1}
                     isAnimationActive={false}
-                    label={({ value }) => `${Math.round((value as number) * 100)}%`}
                     labelLine={false}
+                    // Place each label at the middle of its own ring segment
+                    label={({ cx, cy, midAngle, innerRadius, outerRadius, value }) => {
+                      const radius =
+                        Number(innerRadius) + (Number(outerRadius) - Number(innerRadius)) / 2;
+                      const rad = -Number(midAngle) * (Math.PI / 180);
+                      return (
+                        <text
+                          x={Number(cx) + radius * Math.cos(rad)}
+                          y={Number(cy) + radius * Math.sin(rad)}
+                          fill="#ffffff"
+                          fontSize={15}
+                          fontWeight={700}
+                          textAnchor="middle"
+                          dominantBaseline="central"
+                        >
+                          {`${Math.round(Number(value) * 100)}%`}
+                        </text>
+                      );
+                    }}
                   >
                     {data.map((d) => (
                       <Cell key={d.key} fill={d.color} stroke="none" />

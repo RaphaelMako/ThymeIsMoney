@@ -3,15 +3,22 @@ import { groupForPlaidCategory } from "./budget";
 import { detailLabel, round2, type BudgetGroupKey, type CategoryNode } from "./categories";
 import { monthsInSpan } from "./categoryDetail";
 
+export type ProfileSummary = {
+  id: string;
+  name: string;
+  isActive: boolean;
+  monthlyIncome: number;
+  needsPct: number;
+  wantsPct: number;
+  savingsPct: number;
+};
+
 export type BudgetPageData = {
-  profile: {
-    id: string;
-    monthlyIncome: number;
-    needsPct: number;
-    wantsPct: number;
-    savingsPct: number;
-  } | null;
+  profile: ProfileSummary | null;
+  profiles: ProfileSummary[];
   nodes: CategoryNode[];
+  /** Categories the user hasn't placed into a group yet. */
+  unplaced: CategoryNode[];
   months: string[];
   /** categoryId -> month -> spent */
   monthlySpend: Record<string, Record<string, number>>;
@@ -21,40 +28,27 @@ export type BudgetPageData = {
 
 /**
  * Create a category for every Plaid detailed category the user has spent in,
- * mapped one-to-one so future transactions land automatically. Runs on each
- * page load; already-mapped details are skipped.
+ * mapped one-to-one so future transactions land automatically. The category
+ * itself carries no placement — that lives per profile.
  */
 export async function ensureCategoriesSeeded(userId: string): Promise<void> {
   const rows = await db.transaction.groupBy({
     by: ["plaidCategoryPrimary", "plaidCategoryDetail"],
     where: { userId, amount: { gt: 0 }, plaidCategoryDetail: { not: null } },
-    _sum: { amount: true },
   });
 
-  const [mappings, categories, profile, monthRows] = await Promise.all([
+  const [mappings, categories] = await Promise.all([
     db.categoryMapping.findMany({ where: { userId }, select: { plaidDetail: true } }),
     db.category.findMany({ where: { userId }, select: { name: true } }),
-    db.budgetProfile.findFirst({
-      where: { userId, isActive: true },
-      include: { budgetCategories: { select: { categoryId: true } } },
-    }),
-    db.transaction.findMany({
-      where: { userId, amount: { gt: 0 } },
-      select: { date: true },
-    }),
   ]);
   const mapped = new Set(mappings.map((m) => m.plaidDetail));
   const taken = new Set(categories.map((c) => c.name));
-  const monthCount = Math.max(
-    new Set(monthRows.map((t) => t.date.toISOString().slice(0, 7))).size,
-    1
-  );
 
   for (const row of rows) {
     const detail = row.plaidCategoryDetail;
     if (!detail || mapped.has(detail)) continue;
-    const group = groupForPlaidCategory(row.plaidCategoryPrimary);
-    if (!group) continue;
+    // Income and incoming transfers aren't spending categories
+    if (!groupForPlaidCategory(row.plaidCategoryPrimary)) continue;
 
     const base = detailLabel(detail, row.plaidCategoryPrimary);
     let name = base;
@@ -62,36 +56,56 @@ export async function ensureCategoriesSeeded(userId: string): Promise<void> {
     taken.add(name);
 
     const category = await db.category.create({
-      data: { userId, name, plaidPrimary: row.plaidCategoryPrimary, group },
+      data: { userId, name, plaidPrimary: row.plaidCategoryPrimary },
     });
     await db.categoryMapping.create({
       data: { userId, categoryId: category.id, plaidDetail: detail },
     });
-
-    // Start a brand-new category at its own historical average, so the page is
-    // useful immediately. Existing limits are never touched; if this pushes a
-    // group past its allocation the breakdown says so rather than hiding it.
-    if (profile) {
-      await db.budgetCategory.create({
-        data: {
-          budgetProfileId: profile.id,
-          categoryId: category.id,
-          monthlyLimit: round2(Number(row._sum.amount ?? 0) / monthCount),
-        },
-      });
-    }
   }
+}
+
+/** Every profile holds a row for every category; new ones land in OTHER. */
+export async function ensureProfileCoversCategories(
+  userId: string,
+  profileId: string
+): Promise<void> {
+  const [categories, existing] = await Promise.all([
+    db.category.findMany({ where: { userId }, select: { id: true } }),
+    db.budgetCategory.findMany({
+      where: { budgetProfileId: profileId },
+      select: { categoryId: true },
+    }),
+  ]);
+  const have = new Set(existing.map((b) => b.categoryId));
+  const missing = categories.filter((c) => !have.has(c.id));
+  if (missing.length === 0) return;
+
+  await db.budgetCategory.createMany({
+    data: missing.map((c) => ({
+      budgetProfileId: profileId,
+      categoryId: c.id,
+      group: "OTHER" as const,
+      monthlyLimit: 0,
+    })),
+    skipDuplicates: true,
+  });
 }
 
 export async function loadBudgetPage(userId: string, todayIso: string): Promise<BudgetPageData> {
   await ensureCategoriesSeeded(userId);
 
-  const [profileRow, categories, mappings, transactions] = await Promise.all([
-    db.budgetProfile.findFirst({
-      where: { userId, isActive: true },
-      include: { budgetCategories: true },
-    }),
-    db.category.findMany({ where: { userId }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }),
+  const profileRows = await db.budgetProfile.findMany({
+    where: { userId },
+    orderBy: { createdAt: "asc" },
+  });
+  const active = profileRows.find((p) => p.isActive) ?? null;
+  if (active) await ensureProfileCoversCategories(userId, active.id);
+
+  const [placements, categories, mappings, transactions] = await Promise.all([
+    active
+      ? db.budgetCategory.findMany({ where: { budgetProfileId: active.id } })
+      : Promise.resolve([]),
+    db.category.findMany({ where: { userId }, orderBy: { name: "asc" } }),
     db.categoryMapping.findMany({ where: { userId } }),
     db.transaction.findMany({
       where: { userId, amount: { gt: 0 }, plaidCategoryDetail: { not: null } },
@@ -100,9 +114,7 @@ export async function loadBudgetPage(userId: string, todayIso: string): Promise<
   ]);
 
   const detailToCategory = new Map(mappings.map((m) => [m.plaidDetail, m.categoryId]));
-  const limits = new Map(
-    (profileRow?.budgetCategories ?? []).map((bc) => [bc.categoryId, Number(bc.monthlyLimit)])
-  );
+  const placementByCategory = new Map(placements.map((p) => [p.categoryId, p]));
 
   const currentMonth = todayIso.slice(0, 7);
   const monthlySpend: Record<string, Record<string, number>> = {};
@@ -124,47 +136,52 @@ export async function loadBudgetPage(userId: string, todayIso: string): Promise<
     merchantTotals.set(key, entry);
   }
 
-  // Build the tree, with each node's own spend for the current month
+  // Build the tree from this profile's placements
   const byId = new Map<string, CategoryNode>();
   for (const c of categories) {
+    const placement = placementByCategory.get(c.id);
     byId.set(c.id, {
       id: c.id,
       name: c.name,
-      group: c.group as BudgetGroupKey,
-      budget: limits.get(c.id) ?? 0,
+      group: (placement?.group ?? "OTHER") as BudgetGroupKey,
+      budget: placement ? Number(placement.monthlyLimit) : 0,
       spent: monthlySpend[c.id]?.[currentMonth] ?? 0,
       children: [],
     });
   }
   const nodes: CategoryNode[] = [];
+  const unplaced: CategoryNode[] = [];
   for (const c of categories) {
     const node = byId.get(c.id)!;
-    const parent = c.parentId ? byId.get(c.parentId) : undefined;
+    const parentId = placementByCategory.get(c.id)?.parentCategoryId ?? null;
+    const parent = parentId ? byId.get(parentId) : undefined;
     if (parent) parent.children.push(node);
+    else if (node.group === "OTHER") unplaced.push(node);
     else nodes.push(node);
   }
 
-  const earliest = transactions.reduce(
-    (min, t) => {
-      const iso = t.date.toISOString().slice(0, 10);
-      return iso < min ? iso : min;
-    },
-    `${currentMonth}-01`
-  );
-  const months = monthsInSpan(earliest, todayIso).slice(-12);
+  const earliest = transactions.reduce((min, t) => {
+    const iso = t.date.toISOString().slice(0, 10);
+    return iso < min ? iso : min;
+  }, `${currentMonth}-01`);
+
+  const toSummary = (p: (typeof profileRows)[number]): ProfileSummary => ({
+    id: p.id,
+    name: p.name,
+    isActive: p.isActive,
+    monthlyIncome: Number(p.monthlyIncome ?? 0),
+    needsPct: Number(p.needsPct),
+    wantsPct: Number(p.wantsPct),
+    savingsPct: Number(p.savingsPct),
+  });
 
   return {
-    profile: profileRow
-      ? {
-          id: profileRow.id,
-          monthlyIncome: Number(profileRow.monthlyIncome ?? 0),
-          needsPct: Number(profileRow.needsPct),
-          wantsPct: Number(profileRow.wantsPct),
-          savingsPct: Number(profileRow.savingsPct),
-        }
-      : null,
+    profile: active ? toSummary(active) : null,
+    profiles: profileRows.map(toSummary),
     nodes,
-    months,
+    unplaced,
+    // Full history; the visualizer slices its own window from today backwards
+    months: monthsInSpan(earliest, todayIso),
     monthlySpend,
     merchants: [...merchantTotals.entries()]
       .map(([name, v]) => ({ name, total: round2(v.total), count: v.count }))

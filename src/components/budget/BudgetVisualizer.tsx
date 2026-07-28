@@ -52,10 +52,17 @@ export default function BudgetVisualizer({
     [categories, group]
   );
 
+  // Build the window from today backwards so each range is visibly different,
+  // even where a month has no spending in it.
   const visibleMonths = useMemo(() => {
     if (range === "all") return months;
-    if (range === "ytd") return months.filter((m) => m.slice(0, 4) === currentMonth.slice(0, 4));
-    return months.slice(range === "6m" ? -6 : -12);
+    const [y, m] = currentMonth.split("-").map(Number);
+    const back = (n: number) =>
+      Array.from({ length: n }, (_, i) =>
+        new Date(Date.UTC(y, m - n + i, 1)).toISOString().slice(0, 7)
+      );
+    if (range === "ytd") return back(m);
+    return back(range === "6m" ? 6 : 12);
   }, [months, range, currentMonth]);
 
   // Default to the four biggest spenders so the chart stays readable
@@ -84,6 +91,20 @@ export default function BudgetVisualizer({
       }),
     [visibleMonths, active]
   );
+
+  // Always show 50 / 100 / 150; stretch further only when a line runs past it
+  const { yMax, yTicks } = useMemo(() => {
+    const peak = Math.max(
+      150,
+      ...data.flatMap((row) =>
+        active.map((c) => Number(row[c.id] ?? 0)).filter((v) => Number.isFinite(v))
+      )
+    );
+    const top = Math.ceil(peak / 50) * 50;
+    const ticks: number[] = [];
+    for (let v = 0; v <= top; v += 50) ticks.push(v);
+    return { yMax: top, yTicks: ticks };
+  }, [data, active]);
 
   const insights = useMemo(
     () => buildInsights(budgeted, visibleMonths, currentMonth),
@@ -136,7 +157,8 @@ export default function BudgetVisualizer({
         </div>
       )}
 
-      <div className="h-80">
+      <div className="flex gap-6">
+        <div className="h-80 min-w-0 flex-1">
         {active.length === 0 ? (
           <p className="flex h-full items-center justify-center text-sm text-zinc-400">
             Pick at least one category to plot.
@@ -156,7 +178,9 @@ export default function BudgetVisualizer({
                 axisLine={{ stroke: "#d4d4d8" }}
                 tickLine={false}
                 tickFormatter={(v) => `${v}%`}
-                width={48}
+                width={52}
+                domain={[0, yMax]}
+                ticks={yTicks}
               />
               <Tooltip
                 contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid #e4e4e7" }}
@@ -165,12 +189,9 @@ export default function BudgetVisualizer({
                   active.find((c) => c.id === name)?.name ?? String(name),
                 ]}
               />
-              <ReferenceLine
-                y={100}
-                stroke="#1B4C54"
-                strokeWidth={2}
-                label={{ value: "Budget", position: "right", fill: "#1B4C54", fontSize: 11 }}
-              />
+              <ReferenceLine y={50} stroke="#d4d4d8" strokeDasharray="4 4" strokeWidth={1.5} />
+              <ReferenceLine y={150} stroke="#d4d4d8" strokeDasharray="4 4" strokeWidth={1.5} />
+              <ReferenceLine y={100} stroke="#1B4C54" strokeWidth={2} />
               {active.map((c, i) => (
                 <Line
                   key={c.id}
@@ -185,18 +206,23 @@ export default function BudgetVisualizer({
             </LineChart>
           </ResponsiveContainer>
         )}
-      </div>
+        </div>
 
-      <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
-        {active.map((c, i) => (
-          <span key={c.id} className="flex items-center gap-1.5 text-xs text-zinc-600">
-            <span
-              className="h-2.5 w-2.5 rounded-sm"
-              style={{ backgroundColor: LINE_COLORS[i % LINE_COLORS.length] }}
-            />
-            {c.name}
+        <div className="flex w-40 shrink-0 flex-col justify-center gap-2">
+          <span className="flex items-center gap-2 text-xs font-bold text-zinc-700">
+            <span className="h-0.5 w-4 shrink-0 rounded" style={{ backgroundColor: "#1B4C54" }} />
+            Budget (100%)
           </span>
-        ))}
+          {active.map((c, i) => (
+            <span key={c.id} className="flex items-center gap-2 text-xs text-zinc-600">
+              <span
+                className="h-0.5 w-4 shrink-0 rounded"
+                style={{ backgroundColor: LINE_COLORS[i % LINE_COLORS.length] }}
+              />
+              <span className="truncate">{c.name}</span>
+            </span>
+          ))}
+        </div>
       </div>
 
       <Insights insights={insights} />
@@ -210,7 +236,7 @@ function Insights({ insights }: { insights: ReturnType<typeof buildInsights> }) 
   const visible = showAll ? insights : insights.slice(0, 3);
 
   const dot = (tone: string) =>
-    tone === "over" ? "bg-red-500" : tone === "under" ? "bg-amber-500" : tone === "on-track" ? "bg-green-600" : "bg-zinc-400";
+    tone === "over" ? "bg-bad-600" : tone === "under" ? "bg-amber-500" : tone === "on-track" ? "bg-good-600" : "bg-zinc-400";
 
   return (
     <div className="mt-6">

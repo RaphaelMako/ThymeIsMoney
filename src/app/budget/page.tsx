@@ -54,16 +54,13 @@ export default async function BudgetPage() {
       <BudgetPageClient
         name={session.user.name ?? session.user.email ?? ""}
         nodes={data.nodes}
+        unplaced={data.unplaced}
         months={data.months}
         monthlySpend={data.monthlySpend}
         merchants={data.merchants}
         todayIso={data.todayIso}
-        income={data.profile.monthlyIncome}
-        initialSplit={{
-          needs: data.profile.needsPct,
-          wants: data.profile.wantsPct,
-          savings: data.profile.savingsPct,
-        }}
+        profile={data.profile}
+        profiles={data.profiles}
       />
     </AppShell>
   );

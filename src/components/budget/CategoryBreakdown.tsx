@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   GROUP_META,
+  isFavourable,
   nodeBudget,
   nodeSpent,
   type BudgetGroupKey,
@@ -16,10 +17,12 @@ type Draft = { name: string; budget: string; parentId: string | null };
 
 export default function CategoryBreakdown({
   nodes,
+  unplaced,
   allocations,
 }: {
   nodes: CategoryNode[];
-  allocations: Record<BudgetGroupKey, number>;
+  unplaced: CategoryNode[];
+  allocations: Record<"NEEDS" | "WANTS" | "SAVINGS", number>;
 }) {
   return (
     <section>
@@ -31,9 +34,12 @@ export default function CategoryBreakdown({
             group={g.key}
             label={g.label}
             nodes={nodes.filter((n) => n.group === g.key)}
-            allocation={allocations[g.key]}
+            allocation={allocations[g.key as "NEEDS" | "WANTS" | "SAVINGS"]}
           />
         ))}
+        {unplaced.length > 0 && (
+          <GroupTable group="OTHER" label="Other" nodes={unplaced} allocation={0} />
+        )}
       </div>
     </section>
   );
@@ -87,7 +93,7 @@ function GroupTable({
       const updates = Object.entries(drafts).map(([id, d]) => ({
         id,
         name: d.name,
-        parentId: d.parentId,
+        parentCategoryId: d.parentId,
         monthlyLimit: d.budget === "" ? 0 : Number(d.budget),
       }));
       const res = await fetch("/api/budget/categories", {
@@ -169,7 +175,7 @@ function GroupTable({
         <h3 className="text-2xl font-bold text-zinc-900">{label}</h3>
         <span className="text-sm font-bold text-zinc-400">{pctOfSpend.toFixed(1)}% used</span>
         <span
-          className={`text-sm font-bold ${unallocated < -0.005 ? "text-red-600" : "text-zinc-500"}`}
+          className={`text-sm font-bold ${unallocated < -0.005 ? "text-bad-600" : "text-zinc-500"}`}
         >
           {currency.format(allocated)} allocated of {currency.format(allocation)}
           {unallocated >= 0
@@ -204,7 +210,7 @@ function GroupTable({
         </div>
       </div>
 
-      {error && <p className="mb-2 text-sm text-red-600">{error}</p>}
+      {error && <p className="mb-2 text-sm text-bad-600">{error}</p>}
 
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
@@ -231,6 +237,7 @@ function GroupTable({
               const spentHere = nodeSpent(node);
               const left = budget - spentHere;
               const pctLeft = budget > 0 ? (left / budget) * 100 : 0;
+              const good = budget > 0 ? isFavourable(group, spentHere, budget) : true;
               const isParent = node.children.length > 0;
               const draft = drafts[node.id];
 
@@ -283,17 +290,15 @@ function GroupTable({
                     )}
                   </td>
                   <td className="py-2 pr-3 text-zinc-700">{currency.format(spentHere)}</td>
-                  <td
-                    className={`py-2 pr-3 font-bold ${left < 0 ? "text-red-600" : "text-zinc-700"}`}
-                  >
+                  <td className={`py-2 pr-3 font-bold ${good ? "text-zinc-700" : "text-bad-600"}`}>
                     {currency.format(left)}
                   </td>
                   <td className="py-2 pr-3">
                     <div className="flex items-center justify-end gap-2">
-                      <span className={left < 0 ? "text-red-600" : "text-zinc-600"}>
+                      <span className={good ? "text-zinc-600" : "text-bad-600"}>
                         {budget > 0 ? `${pctLeft.toFixed(1)}%` : "—"}
                       </span>
-                      <Ring pct={pctLeft} />
+                      <Ring pct={pctLeft} good={good} />
                     </div>
                   </td>
                   {editing && (
@@ -327,7 +332,7 @@ function GroupTable({
                         <button
                           onClick={() => remove(node.id)}
                           disabled={busy}
-                          className="text-xs font-bold text-red-600 hover:underline disabled:opacity-50"
+                          className="text-xs font-bold text-bad-600 hover:underline disabled:opacity-50"
                         >
                           delete
                         </button>
@@ -366,7 +371,7 @@ function GroupTable({
 }
 
 /** Small progress ring: how much of the budget is still available. */
-function Ring({ pct }: { pct: number }) {
+function Ring({ pct, good }: { pct: number; good: boolean }) {
   const clamped = Math.min(Math.max(pct, 0), 100);
   const radius = 7;
   const circumference = 2 * Math.PI * radius;
@@ -380,7 +385,7 @@ function Ring({ pct }: { pct: number }) {
         cy="10"
         r={radius}
         fill="none"
-        stroke={over ? "#dc2626" : "#5c7f46"}
+        stroke={good ? "#5c7f46" : "#a8565c"}
         strokeWidth="3"
         strokeDasharray={`${(over ? 100 : clamped) * 0.01 * circumference} ${circumference}`}
         strokeLinecap="round"

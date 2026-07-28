@@ -23,10 +23,10 @@ type ViewKey = (typeof VIEWS)[number]["key"];
 /** Green under budget, amber near it, red over. */
 function heatColor(ratio: number | null): string {
   if (ratio === null) return "#f4f4f5";
-  if (ratio > 1.15) return "#b3413f";
-  if (ratio > 1.0) return "#d98a56";
-  if (ratio > 0.9) return "#d9c256";
-  if (ratio > 0.5) return "#7fa86a";
+  if (ratio > 1.15) return "#a8565c";
+  if (ratio > 1.0) return "#cf9a70";
+  if (ratio > 0.9) return "#d3c37f";
+  if (ratio > 0.5) return "#84a473";
   return "#bcd6b0";
 }
 
@@ -40,7 +40,7 @@ export default function BudgetExtras({
   categories: FlatCategory[];
   months: string[];
   merchants: { name: string; total: number; count: number }[];
-  groupTotals: Record<BudgetGroupKey, { spent: number; allocation: number }>;
+  groupTotals: Record<"NEEDS" | "WANTS" | "SAVINGS", { spent: number; allocation: number }>;
   todayIso: string;
 }) {
   const [view, setView] = useState<ViewKey>("heatmap");
@@ -164,7 +164,7 @@ function Ranking({ categories, months }: { categories: FlatCategory[]; months: s
           <div key={r.id}>
             <div className="mb-1 flex items-baseline justify-between gap-3 text-sm">
               <span className="truncate font-bold text-zinc-800">{r.name}</span>
-              <span className={over ? "text-red-600" : "text-green-700"}>
+              <span className={over ? "text-bad-600" : "text-good-700"}>
                 {Math.round(r.average * 100)}% of budget on an average month
               </span>
             </div>
@@ -173,7 +173,7 @@ function Ranking({ categories, months }: { categories: FlatCategory[]; months: s
                 className="h-3.5 rounded-full"
                 style={{
                   width: `${Math.min((r.average / scale) * 100, 100)}%`,
-                  backgroundColor: over ? "#b3413f" : "#5c7f46",
+                  backgroundColor: over ? "#a8565c" : "#5c7f46",
                 }}
               />
               <span
@@ -225,7 +225,7 @@ function GroupPace({
   groupTotals,
   todayIso,
 }: {
-  groupTotals: Record<BudgetGroupKey, { spent: number; allocation: number }>;
+  groupTotals: Record<"NEEDS" | "WANTS" | "SAVINGS", { spent: number; allocation: number }>;
   todayIso: string;
 }) {
   const day = Number(todayIso.slice(8, 10));
@@ -235,7 +235,7 @@ function GroupPace({
   return (
     <div className="flex flex-col gap-6">
       {GROUP_META.map((g) => {
-        const { spent, allocation } = groupTotals[g.key];
+        const { spent, allocation } = groupTotals[g.key as "NEEDS" | "WANTS" | "SAVINGS"];
         const projected = day > 0 ? (spent / day) * daysInMonth : 0;
         const scale = Math.max(projected, allocation, spent) * 1.05 || 1;
         const over = projected > allocation;
@@ -247,18 +247,18 @@ function GroupPace({
               <span className="text-zinc-500">
                 {currency.format(spent)} spent of {currency.format(allocation)}
               </span>
-              <span className={`font-bold ${over ? "text-red-600" : "text-green-700"}`}>
+              <span className={`font-bold ${over ? "text-bad-600" : "text-good-700"}`}>
                 pacing to {currency0.format(projected)} by month end
               </span>
             </div>
             <div className="relative h-9 w-full overflow-hidden rounded-xl bg-zinc-100">
               <div
                 className="absolute inset-y-0 left-0 rounded-xl"
-                style={{ width: `${(projected / scale) * 100}%`, backgroundColor: "#396E77" }}
+                style={{ width: `${(projected / scale) * 100}%`, backgroundColor: "#1B4C54" }}
               />
               <div
                 className="absolute inset-y-0 left-0 rounded-xl"
-                style={{ width: `${(spent / scale) * 100}%`, backgroundColor: g.color }}
+                style={{ width: `${(spent / scale) * 100}%`, backgroundColor: "#85C3CE" }}
               />
               <div
                 className="absolute inset-y-0 w-0.5 bg-thyme-950"
@@ -270,7 +270,7 @@ function GroupPace({
         );
       })}
       <p className="text-xs text-zinc-400">
-        Day {day} of {daysInMonth}. The lighter bar is spent so far, the darker one the projected
+        Day {day} of {daysInMonth}. The light bar is spent so far, the dark one the projected
         month-end total, and the vertical line the group&apos;s allocation.
       </p>
     </div>

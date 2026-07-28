@@ -20,6 +20,14 @@
   --color-thyme-800: #396e77;
   --color-thyme-900: #396e77;
   --color-thyme-950: #234249;
+
+  /* Muted accents, used instead of Tailwind's saturated green/red */
+  --color-good-100: #e7efe1;
+  --color-good-600: #5c7f46;
+  --color-good-700: #4d6b3a;
+  --color-bad-100: #f3e3e4;
+  --color-bad-600: #a8565c;
+  --color-bad-700: #8f464c;
 }
 
 body {
