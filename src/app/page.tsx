@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { auth, signOut } from "@/lib/auth";
+import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { calculateNetWorth } from "@/lib/networth";
 import { categoryComparison, pickBubbles, weeklySpendComparison } from "@/lib/insights";
@@ -15,6 +15,7 @@ import SyncButton from "@/components/SyncButton";
 import Link from "next/link";
 import SpendingTable from "@/components/SpendingTable";
 import CategoryModalProvider from "@/components/CategoryModal";
+import AppShell from "@/components/AppShell";
 import { buildSpendingRows, monthLabel } from "@/lib/spendingRows";
 import { loadCategoryPayload } from "@/lib/categoryPayload";
 
@@ -130,30 +131,18 @@ export default async function Home() {
       : null;
 
   return (
+    <AppShell monthlyIncome={categoryPayload.monthlyIncome}>
     <CategoryModalProvider
       transactions={categoryPayload.transactions}
       budgets={categoryPayload.budgets}
       todayIso={todayIso}
     >
     <div className="flex flex-1 flex-col bg-zinc-50">
-      <div className="relative">
-        <BalanceHero
-          name={session.user.name ?? session.user.email ?? ""}
-          netWorth={netWorth}
-          transactions={chartTransactions}
-        />
-        <form
-          action={async () => {
-            "use server";
-            await signOut({ redirectTo: "/login" });
-          }}
-          className="absolute right-6 top-6"
-        >
-          <button className="rounded-lg border border-thyme-400 px-3 py-1.5 text-xs text-thyme-100 hover:bg-thyme-800">
-            Sign out
-          </button>
-        </form>
-      </div>
+      <BalanceHero
+        name={session.user.name ?? session.user.email ?? ""}
+        netWorth={netWorth}
+        transactions={chartTransactions}
+      />
 
       <main className="mx-auto flex w-[85%] flex-1 flex-col gap-12 pb-16 pt-4">
         <div className="flex gap-3">
@@ -270,7 +259,7 @@ export default async function Home() {
         )}
 
         {pastMonths.length > 0 && (
-          <section>
+          <section id="past-months" className="scroll-mt-8">
             <h2 className="mb-3 text-2xl font-bold text-thyme-900">
               Past Months&apos; Spending Summaries
             </h2>
@@ -288,7 +277,7 @@ export default async function Home() {
           </section>
         )}
 
-        <section>
+        <section id="accounts" className="scroll-mt-8">
           <h2 className="mb-3 text-2xl font-bold text-thyme-900">Accounts</h2>
           {bankAccounts.length === 0 ? (
             <p className="text-sm text-zinc-500">No accounts linked yet.</p>
@@ -317,5 +306,6 @@ export default async function Home() {
       </main>
     </div>
     </CategoryModalProvider>
+    </AppShell>
   );
 }

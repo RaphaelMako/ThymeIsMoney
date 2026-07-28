@@ -1,65 +1,27 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useAppShell } from "./AppShell";
 
 export default function BudgetSetup({ suggestedIncome }: { suggestedIncome: number | null }) {
-  const router = useRouter();
-  const [income, setIncome] = useState(suggestedIncome ? String(Math.round(suggestedIncome)) : "");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setBusy(true);
-    try {
-      const res = await fetch("/api/budget", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ monthlyIncome: Number(income) }),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        setError(data.error ?? "Failed to create budget.");
-        return;
-      }
-      router.refresh();
-    } finally {
-      setBusy(false);
-    }
-  }
+  const shell = useAppShell();
 
   return (
     <div className="rounded-2xl bg-white p-6 shadow-sm">
-      <p className="mb-1 text-sm font-semibold text-zinc-900">Set up your budget</p>
-      <p className="mb-4 text-sm text-zinc-500">
-        Enter your monthly take-home income and Thyme will build a 50/30/20 budget — 50% needs,
-        30% wants, 20% savings — split across your spending categories based on your history.
+      <p className="mb-1 text-lg font-bold text-zinc-900">Set up your budget</p>
+      <p className="mb-5 max-w-2xl text-base text-zinc-500">
+        A 50/30/20 budget splits your monthly take-home pay into needs, wants and savings. Thyme
+        divides each share across your spending categories using your own history
+        {suggestedIncome
+          ? ` — from your deposits, that looks like about $${Math.round(suggestedIncome).toLocaleString()} a month.`
+          : "."}
       </p>
-      <form onSubmit={handleSubmit} className="flex flex-wrap items-center gap-3">
-        <div className="relative">
-          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-zinc-500">$</span>
-          <input
-            type="number"
-            required
-            min={1}
-            step="0.01"
-            placeholder="Monthly income"
-            value={income}
-            onChange={(e) => setIncome(e.target.value)}
-            className="w-44 rounded-lg border border-zinc-300 py-2 pl-7 pr-3 text-sm text-black placeholder-zinc-400"
-          />
-        </div>
-        <button
-          type="submit"
-          disabled={busy}
-          className="rounded-lg bg-thyme-800 px-4 py-2 text-sm font-medium text-white hover:bg-thyme-700 disabled:opacity-50"
-        >
-          {busy ? "Building…" : "Create 50/30/20 budget"}
-        </button>
-        {error && <p className="w-full text-sm text-red-600">{error}</p>}
-      </form>
+      <button
+        onClick={() => shell?.openBudget()}
+        disabled={!shell}
+        className="rounded-xl bg-thyme-800 px-5 py-3 text-base font-bold text-white transition-colors hover:bg-thyme-700 disabled:opacity-50"
+      >
+        Create a budget
+      </button>
     </div>
   );
 }

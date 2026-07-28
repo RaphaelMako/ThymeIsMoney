@@ -1,6 +1,7 @@
 "use client";
 
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
+import { useAppShell } from "./AppShell";
 
 export type BudgetGroupSummary = {
   group: "NEEDS" | "WANTS" | "SAVINGS";
@@ -19,10 +20,21 @@ const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "
 
 export default function BudgetCard({ groups }: { groups: BudgetGroupSummary[] }) {
   const data = groups.filter((g) => g.spent > 0);
+  const shell = useAppShell();
 
   return (
     <div className="grid items-center gap-10 md:grid-cols-2">
       <div className="rounded-2xl bg-white p-6 shadow-sm">
+        {shell && (
+          <div className="flex justify-end">
+            <button
+              onClick={shell.openBudget}
+              className="text-sm font-bold text-thyme-800 hover:text-thyme-600"
+            >
+              Edit budget
+            </button>
+          </div>
+        )}
         {groups.map((g, i) => (
           <div
             key={g.group}

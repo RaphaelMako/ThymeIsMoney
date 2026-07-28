@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import SpendingTable from "@/components/SpendingTable";
 import CategoryModalProvider from "@/components/CategoryModal";
+import AppShell from "@/components/AppShell";
 import { buildSpendingRows, monthLabel } from "@/lib/spendingRows";
 import { loadCategoryPayload } from "@/lib/categoryPayload";
 
@@ -33,6 +34,7 @@ export default async function MonthPage({ params }: { params: Promise<{ month: s
   const { rows, totalSpend } = buildSpendingRows(transactions, month);
 
   return (
+    <AppShell monthlyIncome={categoryPayload.monthlyIncome}>
     <CategoryModalProvider
       transactions={categoryPayload.transactions}
       budgets={categoryPayload.budgets}
@@ -58,5 +60,6 @@ export default async function MonthPage({ params }: { params: Promise<{ month: s
       </main>
     </div>
     </CategoryModalProvider>
+    </AppShell>
   );
 }

@@ -5,6 +5,7 @@ import type { CategoryTxn } from "./categoryDetail";
 export async function loadCategoryPayload(userId: string): Promise<{
   transactions: CategoryTxn[];
   budgets: Record<string, number>;
+  monthlyIncome: number | null;
 }> {
   const [txns, profile] = await Promise.all([
     db.transaction.findMany({
@@ -40,5 +41,6 @@ export async function loadCategoryPayload(userId: string): Promise<{
       category: t.plaidCategoryPrimary as string,
     })),
     budgets,
+    monthlyIncome: profile?.monthlyIncome != null ? Number(profile.monthlyIncome) : null,
   };
 }
