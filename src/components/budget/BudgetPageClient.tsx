@@ -77,6 +77,7 @@ export default function BudgetPageClient({
     budget: allocations[key],
     spentColor: HERO_COLORS.groupSpent,
     budgetColor: HERO_COLORS.groupBudget,
+    spentLabel: key === "SAVINGS" ? "Saved" : "Spent",
     favourableWhenOver: key === "SAVINGS",
   }));
   const totalSpent = CORE.reduce((s, k) => s + totals[k].spent, 0);
@@ -114,6 +115,22 @@ export default function BudgetPageClient({
     await patchBudget({ monthlyIncome: value });
   }
 
+  async function renameProfile() {
+    const next = window.prompt("Rename this budget profile", profile.name);
+    if (!next || !next.trim() || next.trim() === profile.name) return;
+    setBusy(true);
+    try {
+      await fetch("/api/budget/profiles", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: profile.id, name: next.trim() }),
+      });
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function switchProfile(id: string) {
     setBusy(true);
     try {
@@ -149,6 +166,13 @@ export default function BudgetPageClient({
               ))}
             </select>
           </label>
+          <button
+            onClick={renameProfile}
+            disabled={busy}
+            className="rounded-full bg-zinc-100 px-4 py-1.5 text-xs font-bold text-zinc-700 hover:bg-zinc-200 disabled:opacity-50"
+          >
+            Rename
+          </button>
           <Link
             href="/budget/setup"
             className="rounded-full bg-thyme-100 px-4 py-1.5 text-xs font-bold text-thyme-800 hover:bg-thyme-200"

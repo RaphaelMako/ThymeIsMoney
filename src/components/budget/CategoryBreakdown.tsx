@@ -64,10 +64,14 @@ function GroupTable({
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [newName, setNewName] = useState("");
 
+  const isSavings = group === "SAVINGS";
   const allocated = useMemo(() => nodes.reduce((s, n) => s + nodeBudget(n), 0), [nodes]);
   const spent = useMemo(() => nodes.reduce((s, n) => s + nodeSpent(n), 0), [nodes]);
   const unallocated = allocation - allocated;
   const pctOfSpend = allocation > 0 ? (spent / allocation) * 100 : 0;
+  // Saving beyond target is a win, so the savings header reads the other way
+  const savingsExtra = spent - allocation;
+  const headerIsGood = isSavings ? savingsExtra >= 0 : unallocated >= -0.005;
 
   const startEditing = () => {
     const next: Record<string, Draft> = {};
@@ -173,15 +177,24 @@ function GroupTable({
     <div>
       <div className="mb-2 flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <h3 className="text-2xl font-bold text-zinc-900">{label}</h3>
-        <span className="text-sm font-bold text-zinc-400">{pctOfSpend.toFixed(1)}% used</span>
-        <span
-          className={`text-sm font-bold ${unallocated < -0.005 ? "text-bad-600" : "text-zinc-500"}`}
-        >
-          {currency.format(allocated)} allocated of {currency.format(allocation)}
-          {unallocated >= 0
-            ? ` — ${currency.format(unallocated)} unallocated`
-            : ` — ${currency.format(-unallocated)} over`}
+        <span className="text-sm font-bold text-zinc-400">
+          {pctOfSpend.toFixed(1)}% {isSavings ? "of target" : "used"}
         </span>
+        {isSavings ? (
+          <span className={`text-sm font-bold ${headerIsGood ? "text-good-700" : "text-bad-600"}`}>
+            {currency.format(spent)} saved of {currency.format(allocation)}
+            {savingsExtra >= 0
+              ? ` — ${currency.format(savingsExtra)} additional savings!`
+              : ` — ${currency.format(-savingsExtra)} short of target`}
+          </span>
+        ) : (
+          <span className={`text-sm font-bold ${headerIsGood ? "text-zinc-500" : "text-bad-600"}`}>
+            {currency.format(allocated)} allocated of {currency.format(allocation)}
+            {unallocated >= 0
+              ? ` — ${currency.format(unallocated)} unallocated`
+              : ` — ${currency.format(-unallocated)} over`}
+          </span>
+        )}
         <div className="ml-auto flex items-center gap-2">
           {editing ? (
             <>
@@ -213,12 +226,20 @@ function GroupTable({
       {error && <p className="mb-2 text-sm text-bad-600">{error}</p>}
 
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="w-full table-fixed text-sm">
+          <colgroup>
+            <col className="w-[32%]" />
+            <col className="w-[15%]" />
+            <col className="w-[16%]" />
+            <col className="w-[15%]" />
+            <col className="w-[14%]" />
+            {editing && <col className="w-[8%]" />}
+          </colgroup>
           <thead>
             <tr className="border-b border-zinc-200 text-left text-xs text-zinc-500">
               <th className="py-2 pr-3 font-medium">Category</th>
               <th className="py-2 pr-3 font-medium">Budget</th>
-              <th className="py-2 pr-3 font-medium">Amount Spent</th>
+              <th className="py-2 pr-3 font-medium">{isSavings ? "Amount Saved" : "Amount Spent"}</th>
               <th className="py-2 pr-3 font-medium">Budget Left</th>
               <th className="py-2 pr-3 text-right font-medium">Percent Left</th>
               {editing && <th className="py-2 font-medium" />}

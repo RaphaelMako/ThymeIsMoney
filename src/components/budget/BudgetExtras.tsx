@@ -30,6 +30,12 @@ function heatColor(ratio: number | null): string {
   return "#bcd6b0";
 }
 
+/** Soft-edged dot: the cell colour at the centre, fading out toward the rim. */
+function heatFill(ratio: number | null): string {
+  const base = heatColor(ratio);
+  return `radial-gradient(circle at 50% 45%, ${base} 0%, ${base} 42%, ${base}99 68%, ${base}1a 100%)`;
+}
+
 export default function BudgetExtras({
   categories,
   months,
@@ -80,7 +86,7 @@ function Heatmap({ categories, months }: { categories: FlatCategory[]; months: s
 
   return (
     <div className="overflow-x-auto">
-      <table className="border-separate border-spacing-1 text-xs">
+      <table className="border-separate border-spacing-2 text-xs">
         <thead>
           <tr>
             <th className="sticky left-0 bg-white pr-3 text-left font-medium text-zinc-500">
@@ -106,8 +112,8 @@ function Heatmap({ categories, months }: { categories: FlatCategory[]; months: s
                   <td key={m}>
                     <div
                       title={`${c.name}, ${monthLabelShort(m)} — ${currency.format(spent)} of ${currency.format(c.budget)}${ratio ? ` (${Math.round(ratio * 100)}%)` : ""}`}
-                      className="h-8 w-12 rounded"
-                      style={{ backgroundColor: heatColor(ratio) }}
+                      className="mx-auto h-10 w-10 rounded-full"
+                      style={{ background: heatFill(ratio) }}
                     />
                   </td>
                 );
@@ -126,7 +132,7 @@ function Heatmap({ categories, months }: { categories: FlatCategory[]; months: s
           { label: "Well over", ratio: 1.3 },
         ].map((k) => (
           <span key={k.label} className="flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded" style={{ backgroundColor: heatColor(k.ratio) }} />
+            <span className="h-4 w-4 rounded-full" style={{ background: heatFill(k.ratio) }} />
             {k.label}
           </span>
         ))}

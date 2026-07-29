@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Zain } from "next/font/google";
 import "./globals.css";
+import InsetShadowDefs from "@/components/InsetShadowDefs";
 
 const zain = Zain({
   variable: "--font-zain",
@@ -20,7 +21,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${zain.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <InsetShadowDefs />
+        {children}
+      </body>
     </html>
   );
 }

@@ -55,14 +55,23 @@ export default function BudgetVisualizer({
   // Build the window from today backwards so each range is visibly different,
   // even where a month has no spending in it.
   const visibleMonths = useMemo(() => {
-    if (range === "all") return months;
     const [y, m] = currentMonth.split("-").map(Number);
     const back = (n: number) =>
       Array.from({ length: n }, (_, i) =>
         new Date(Date.UTC(y, m - n + i, 1)).toISOString().slice(0, 7)
       );
     if (range === "ytd") return back(m);
-    return back(range === "6m" ? 6 : 12);
+    if (range !== "all") return back(range === "6m" ? 6 : 12);
+
+    // All time reaches back to the first transaction, but never shows a
+    // narrower window than the fixed ranges — otherwise picking "All" appears
+    // to do nothing when there are only a few months of history.
+    const earliest = months[0];
+    const twelveBack = back(12)[0];
+    const start = earliest && earliest < twelveBack ? earliest : twelveBack;
+    const [sy, sm] = start.split("-").map(Number);
+    const span = (y - sy) * 12 + (m - sm) + 1;
+    return back(span);
   }, [months, range, currentMonth]);
 
   // Default to the four biggest spenders so the chart stays readable

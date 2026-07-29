@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { greeting } from "@/lib/greeting";
 
 type TxnPoint = { date: string; amount: number };
 type Range = "weekly" | "monthly" | "ytd" | "all";
@@ -14,13 +15,6 @@ const RANGES: { key: Range; label: string }[] = [
 ];
 
 const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
-
-function greeting(): string {
-  const hour = new Date().getHours();
-  if (hour < 12) return "Good Morning";
-  if (hour < 18) return "Good Afternoon";
-  return "Good Evening";
-}
 
 function startOfRange(range: Range, transactions: TxnPoint[]): Date {
   const now = new Date();
@@ -127,27 +121,6 @@ export default function BalanceHero({
 
   return (
     <section className="flex h-[90vh] min-h-[560px] flex-col">
-      {/* True inner shadow for the hero text: invert the glyph alpha, blur
-          and push it down, tint it, keep only the part inside the glyphs,
-          and draw it over the original text. Applied via .text-inset. */}
-      <svg aria-hidden="true" className="absolute h-0 w-0">
-        <defs>
-          <filter id="textInnerShadow" x="-20%" y="-20%" width="140%" height="140%">
-            <feComponentTransfer in="SourceAlpha" result="invAlpha">
-              <feFuncA type="table" tableValues="1 0" />
-            </feComponentTransfer>
-            <feGaussianBlur in="invAlpha" stdDeviation="4" result="blur" />
-            <feOffset in="blur" dy="4" result="offsetBlur" />
-            <feFlood floodColor="#03211f" floodOpacity="0.55" result="color" />
-            <feComposite in="color" in2="offsetBlur" operator="in" result="shadowShape" />
-            <feComposite in="shadowShape" in2="SourceAlpha" operator="in" result="innerShadow" />
-            <feMerge>
-              <feMergeNode in="SourceGraphic" />
-              <feMergeNode in="innerShadow" />
-            </feMerge>
-          </filter>
-        </defs>
-      </svg>
       <div className="flex min-h-0 flex-1 flex-col bg-thyme-900">
         <div className="mx-auto w-[85%] pt-14">
           <h1 className="text-inset text-4xl font-extrabold md:text-5xl">

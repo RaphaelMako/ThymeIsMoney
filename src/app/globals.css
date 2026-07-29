@@ -54,3 +54,14 @@ body {
   color: #edf4f3;
   filter: url(#textInnerShadow);
 }
+
+/* Same inner shadow, tinted for the budget hero's over/under figure */
+.text-inset-good {
+  color: #b7d6ae;
+  filter: url(#textInnerShadow);
+}
+
+.text-inset-bad {
+  color: #e3b0b3;
+  filter: url(#textInnerShadow);
+}

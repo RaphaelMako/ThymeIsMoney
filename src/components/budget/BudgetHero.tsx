@@ -1,6 +1,7 @@
 "use client";
 
 import { GOOD, BAD } from "@/lib/categories";
+import { greeting } from "@/lib/greeting";
 
 const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
@@ -10,6 +11,8 @@ export type HeroPair = {
   budget: number;
   spentColor: string;
   budgetColor: string;
+  /** "Spent" for most groups, "Saved" for savings. */
+  spentLabel?: string;
   /** Savings is favourable when spend is *above* target. */
   favourableWhenOver?: boolean;
 };
@@ -32,30 +35,33 @@ export default function BudgetHero({
 
   return (
     <section className="flex h-[90vh] min-h-[560px] flex-col bg-thyme-900">
-      <div className="mx-auto w-[92%] max-w-[88rem] pt-14">
-        <h1 className="text-inset text-4xl font-extrabold md:text-5xl">Good Morning {name}</h1>
+      <div className="mx-auto w-[85%] pt-14">
+        <h1 className="text-inset text-4xl font-extrabold md:text-5xl">
+          {greeting()} {name}
+        </h1>
         <p
-          className="mt-3 text-6xl font-extrabold tracking-tight md:text-7xl"
-          style={{ color: under ? "#a8d5a2" : "#e6a5a8" }}
+          className={`mt-4 text-7xl font-extrabold tracking-tight md:text-8xl ${
+            under ? "text-inset-good" : "text-inset-bad"
+          }`}
         >
           {currency.format(Math.abs(totalLeft))}
         </p>
         <p
-          className="mt-1 text-lg font-bold"
-          style={{ color: under ? "#a8d5a2" : "#e6a5a8" }}
+          className="mt-2 text-base font-bold"
+          style={{ color: under ? "#b7d6ae" : "#e3b0b3" }}
         >
           {under ? "Under Budget!" : "Over Budget"}
         </p>
       </div>
 
-      <div className="mx-auto flex w-[92%] max-w-[88rem] min-h-0 flex-1 items-end justify-center gap-6 pb-0 pt-8">
+      <div className="mx-auto flex w-[85%] min-h-0 flex-1 items-end justify-center gap-6 pb-0 pt-8">
         {pairs.map((pair) => {
           const remaining = pair.budget - pair.spent;
           const good = pair.favourableWhenOver ? remaining <= 0 : remaining >= 0;
           return (
             <div key={pair.label} className="flex h-full items-end gap-2">
               <Column
-                caption="Spent"
+                caption={pair.spentLabel ?? "Spent"}
                 value={pair.spent}
                 max={max}
                 color={pair.spentColor}
