@@ -75,6 +75,9 @@ model BankAccount {
   currentBalance   Decimal? @db.Decimal(14, 2)
   availableBalance Decimal? @db.Decimal(14, 2)
   isoCurrencyCode  String?
+  /// Whether this account's transactions count toward budgets and spending
+  /// totals. Off for accounts you track but don't budget from.
+  includedInBudget Boolean  @default(true)
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 

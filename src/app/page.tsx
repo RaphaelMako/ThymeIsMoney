@@ -18,6 +18,7 @@ import CategoryModalProvider from "@/components/CategoryModal";
 import AppShell from "@/components/AppShell";
 import { buildSpendingRows, monthLabel } from "@/lib/spendingRows";
 import { loadCategoryPayload } from "@/lib/categoryPayload";
+import AccountToggle from "@/components/AccountToggle";
 
 const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
@@ -47,14 +48,21 @@ export default async function Home() {
   ]);
 
   const netWorth = calculateNetWorth(bankAccounts);
+  // Budgets and spending only count accounts the user opted in
+  const budgetedAccountIds = new Set(
+    bankAccounts.filter((a) => a.includedInBudget).map((a) => a.id)
+  );
+  const budgetedTransactions = transactions.filter((t) =>
+    budgetedAccountIds.has(t.bankAccountId)
+  );
   const hasLinkedBank = bankAccounts.length > 0;
-  const chartTransactions = transactions.map((t) => ({
+  const chartTransactions = budgetedTransactions.map((t) => ({
     date: t.date.toISOString().slice(0, 10),
     amount: Number(t.amount),
   }));
-  const recent = transactions.slice(0, 5);
+  const recent = budgetedTransactions.slice(0, 5);
 
-  const spendTxns = transactions.map((t) => ({
+  const spendTxns = budgetedTransactions.map((t) => ({
     date: t.date.toISOString().slice(0, 10),
     amount: Number(t.amount),
     category: t.plaidCategoryPrimary,
@@ -109,10 +117,10 @@ export default async function Home() {
 
   // This Month's Spending table
   const thisMonthKey = todayIso.slice(0, 7);
-  const { rows: monthRows } = buildSpendingRows(transactions, thisMonthKey);
+  const { rows: monthRows } = buildSpendingRows(budgetedTransactions, thisMonthKey);
 
   // Deposits available to attach to an expense as a repayment
-  const credits = transactions
+  const credits = budgetedTransactions
     .filter((t) => Number(t.amount) < 0)
     .slice(0, 40)
     .map((t) => ({
@@ -126,7 +134,7 @@ export default async function Home() {
   // Past months with any activity, newest first
   const pastMonths = [
     ...new Set(
-      transactions
+      budgetedTransactions
         .map((t) => t.date.toISOString().slice(0, 7))
         .filter((m) => m < thisMonthKey)
     ),
@@ -293,7 +301,11 @@ export default async function Home() {
         )}
 
         <section id="accounts" className="scroll-mt-8">
-          <h2 className="mb-3 text-2xl font-bold text-thyme-900">Accounts</h2>
+          <h2 className="mb-1 text-2xl font-bold text-thyme-900">Accounts</h2>
+          <p className="mb-3 text-sm text-zinc-500">
+            Untick an account to leave its transactions out of budgets and spending totals. Its
+            balance still counts toward your net worth.
+          </p>
           {bankAccounts.length === 0 ? (
             <p className="text-sm text-zinc-500">No accounts linked yet.</p>
           ) : (
@@ -310,9 +322,12 @@ export default async function Home() {
                       {a.mask ? ` ••${a.mask}` : ""}
                     </p>
                   </div>
-                  <p className="text-sm font-semibold text-zinc-900">
-                    {a.currentBalance != null ? currency.format(Number(a.currentBalance)) : "—"}
-                  </p>
+                  <div className="flex items-center gap-4">
+                    <AccountToggle id={a.id} included={a.includedInBudget} />
+                    <p className="text-sm font-semibold text-zinc-900">
+                      {a.currentBalance != null ? currency.format(Number(a.currentBalance)) : "—"}
+                    </p>
+                  </div>
                 </li>
               ))}
             </ul>

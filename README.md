@@ -1,36 +1,110 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Thyme
 
-## Getting Started
+A budgeting and personal-finance app that runs entirely on your own machine.
 
-First, run the development server:
+Thyme connects to your bank through [Plaid](https://plaid.com), pulls your
+accounts and transactions into a local Postgres database, and turns them into a
+budget you actually control — categories you organise yourself, a 50/30/20 split
+you can drag, and charts that show where the money went.
+
+**Nothing leaves your computer.** The database runs in a local Docker container,
+uploaded receipts are written to local disk, and the only outbound calls are to
+Plaid to fetch your own transactions. There is no Thyme server, no analytics, and
+no third party receiving your financial data.
+
+## What it does
+
+**Dashboard** — net worth across every account (liabilities subtracted), a
+balance-over-time chart with weekly/monthly/YTD/all-time ranges, recent expenses
+with a "spending vs usual" comparison, over/under-spending category bubbles, a
+category comparison chart, this month's spending, and links into past months.
+
+**Budget** — a hero comparing spend against budget for Needs, Wants, Savings and
+the total; the 50/30/20 explainer; your split; a category breakdown with nesting
+and rollover; a visualizer plotting each category as a percentage of its budget
+over time; rule-based insights; and extra views (heatmap, over/under ranking, top
+merchants, group pace).
+
+**Budget setup** (`/budget/setup`) — everything editable lives here, in three
+tabs: drag categories between groups and onto each other to nest them, set
+per-category amounts and rollover rules, and configure income, the split and
+where unplanned income goes.
+
+**Category detail** — click any category for a modal with six views (bars,
+cumulative, month-by-month, merchants, daily, projection) and a transaction list
+filterable by this month, 6 months, YTD, 1 year or all time.
+
+### Notable behaviours
+
+- **Category profiles.** Categorisation belongs to a profile, so you can keep
+  several competing budgets — Uber as a Want in one, nested under Transportation
+  in Needs in another — and switch between them.
+- **Rollover.** Opt in per category and an unspent surplus raises next month's
+  limit while an overspend eats into it, with an optional cap, an expiry for
+  untouched balances, and a manual reset.
+- **Windfalls.** Income beyond your declared take-home is detected and routed to
+  extra savings, a group, or a named category.
+- **Repayments.** Attach an incoming deposit to the expense it offsets, so a
+  group purchase only counts your share.
+- **Account selection.** Untick an account and its transactions stop counting
+  toward budgets and spending, while its balance still counts toward net worth.
+- **Savings reads the right way round.** Beating a savings target is good, so it
+  shows green when you exceed it, not red.
+
+## Requirements
+
+- Node 20+
+- Docker (for Postgres)
+- A Plaid account for [API keys](https://dashboard.plaid.com/team/keys)
+
+## Getting started
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+docker compose up -d          # Postgres on localhost:5432
+npx prisma migrate deploy     # create the schema
+npm run dev                   # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Create a `.env` with:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+DATABASE_URL="postgresql://thyme:thyme@localhost:5432/thyme"
+AUTH_SECRET="<openssl rand -base64 32>"
+PLAID_CLIENT_ID="..."
+PLAID_SECRET="..."
+PLAID_ENV="sandbox"
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Sign up at `/login`, then click **Link a bank account**. In sandbox, any
+institution accepts `user_good` / `pass_good` (MFA code `1234`).
 
-## Learn More
+## Working without Plaid
 
-To learn more about Next.js, take a look at the following resources:
+Development doesn't need to keep hitting Plaid. Transactions sync with a stored
+cursor, so repeat syncs only fetch what changed — and for a database reset there
+are fixtures:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+npm run data:export -- fixtures/mine.json      # snapshot the current database
+npm run data:import -- fixtures/mine.json      # restore into a fresh database
+npm run data:generate -- fixtures/demo.json    # build a realistic fake dataset
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+`data:generate` produces ~750 transactions over 14 months with varied merchants
+and plausible amounts — far closer to real spending than Plaid's sandbox, which
+repeats a handful of identical large charges. `data:import` creates a stand-in
+local account if no Plaid connection exists, so it works on an empty database.
 
-## Deploy on Vercel
+> **Careful:** `fixtures/` is committed. `fixtures/demo.json` is synthetic and
+> safe, but add any snapshot of your real bank data to `.gitignore` before
+> exporting it.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Stack
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Next.js 16 (App Router) · TypeScript · Tailwind v4 · Prisma + Postgres ·
+Auth.js · Recharts · Plaid
+
+## Licence
+
+MIT — see [LICENSE](LICENSE).

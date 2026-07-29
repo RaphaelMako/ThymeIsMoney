@@ -7,6 +7,7 @@ import CategoryModalProvider from "@/components/CategoryModal";
 import AppShell from "@/components/AppShell";
 import { buildSpendingRows, monthLabel } from "@/lib/spendingRows";
 import { loadCategoryPayload } from "@/lib/categoryPayload";
+import { budgetedTransactionsWhere } from "@/lib/budgetScope";
 
 const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
@@ -24,7 +25,7 @@ export default async function MonthPage({ params }: { params: Promise<{ month: s
 
   const [transactions, categoryPayload] = await Promise.all([
     db.transaction.findMany({
-      where: { userId, date: { gte: start, lt: end } },
+      where: { ...budgetedTransactionsWhere(userId), date: { gte: start, lt: end } },
       orderBy: { date: "desc" },
       include: {
         _count: { select: { attachments: true } },

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUserId } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { budgetedTransactionsWhere } from "@/lib/budgetScope";
 import { ensureCategoriesSeeded, ensureProfileCoversCategories } from "@/lib/budgetPage";
 
 function readSplit(body: Record<string, unknown>) {

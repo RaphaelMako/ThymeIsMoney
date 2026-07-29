@@ -1,4 +1,6 @@
 import { db } from "./db";
+import { budgetedTransactionsWhere } from "./budgetScope";
+
 import type { CategoryTxn } from "./categoryDetail";
 
 /** Everything the category detail modal needs, for any page that mounts it. */
@@ -9,7 +11,7 @@ export async function loadCategoryPayload(userId: string): Promise<{
 }> {
   const [txns, profile] = await Promise.all([
     db.transaction.findMany({
-      where: { userId, amount: { gt: 0 }, plaidCategoryPrimary: { not: null } },
+      where: { ...budgetedTransactionsWhere(userId), amount: { gt: 0 }, plaidCategoryPrimary: { not: null } },
       select: {
         id: true,
         name: true,

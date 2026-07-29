@@ -1,4 +1,6 @@
 import { db } from "./db";
+import { budgetedTransactionsWhere } from "./budgetScope";
+
 import { groupForPlaidCategory } from "./budget";
 import { detailLabel, round2, type BudgetGroupKey, type CategoryNode } from "./categories";
 import { PLAID_TAXONOMY } from "./plaidTaxonomy";
@@ -49,7 +51,7 @@ export async function ensureCategoriesSeeded(userId: string): Promise<void> {
   // isn't in it, so a new profile lists every category from the start.
   const observed = await db.transaction.groupBy({
     by: ["plaidCategoryPrimary", "plaidCategoryDetail"],
-    where: { userId, amount: { gt: 0 }, plaidCategoryDetail: { not: null } },
+    where: { ...budgetedTransactionsWhere(userId), amount: { gt: 0 }, plaidCategoryDetail: { not: null } },
   });
   const known = new Set(PLAID_TAXONOMY.map((c) => c.detail));
   const rows = [
@@ -131,7 +133,7 @@ export async function loadBudgetPage(userId: string, todayIso: string): Promise<
     db.category.findMany({ where: { userId }, orderBy: { name: "asc" } }),
     db.categoryMapping.findMany({ where: { userId } }),
     db.transaction.findMany({
-      where: { userId, amount: { gt: 0 }, plaidCategoryDetail: { not: null } },
+      where: { ...budgetedTransactionsWhere(userId), amount: { gt: 0 }, plaidCategoryDetail: { not: null } },
         select: {
         id: true,
         name: true,
@@ -231,7 +233,7 @@ export async function loadBudgetPage(userId: string, todayIso: string): Promise<
   // Income Plaid saw this month, against the declared take-home
   const incomeRows = await db.transaction.findMany({
     where: {
-      userId,
+      ...budgetedTransactionsWhere(userId),
       amount: { lt: 0 },
       plaidCategoryPrimary: "INCOME",
       date: {
