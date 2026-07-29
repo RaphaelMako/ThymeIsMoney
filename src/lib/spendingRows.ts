@@ -2,7 +2,10 @@ import type { Transaction } from "@prisma/client";
 import type { SpendingRow } from "@/components/SpendingTable";
 import { isSpend, prettyCategory } from "./insights";
 
-type TxnWithAttachments = Transaction & { _count: { attachments: number } };
+type TxnWithAttachments = Transaction & {
+  _count: { attachments: number };
+  offsetsAsExpense?: { id: string; amount: unknown; credit: { name: string; date: Date } }[];
+};
 
 const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
@@ -27,7 +30,15 @@ export function buildSpendingRows(
   );
 
   const rows = monthTxns.map((t) => {
-    const amount = Number(t.amount);
+    const gross = Number(t.amount);
+    const offsets = (t.offsetsAsExpense ?? []).map((o) => ({
+      id: o.id,
+      amount: Number(o.amount),
+      label: `${o.credit.name} · ${o.credit.date.toISOString().slice(0, 10)}`,
+    }));
+    const offsetTotal = offsets.reduce((s, o) => s + o.amount, 0);
+    // What the expense actually cost you once repayments are taken off
+    const amount = Math.max(gross - offsetTotal, 0);
     const spend = isSpend(asSpendTxn(t));
     return {
       id: t.id,
@@ -41,6 +52,8 @@ export function buildSpendingRows(
       category: t.plaidCategoryPrimary ? prettyCategory(t.plaidCategoryPrimary) : "—",
       categoryKey: t.plaidCategoryPrimary,
       cost: currency.format(amount),
+      grossCost: offsetTotal > 0 ? currency.format(gross) : null,
+      offsets,
       description: t.description,
       receipts: t._count.attachments,
       percentOfMonthly:

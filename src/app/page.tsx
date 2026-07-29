@@ -34,7 +34,10 @@ export default async function Home() {
     db.transaction.findMany({
       where: { userId },
       orderBy: { date: "desc" },
-      include: { _count: { select: { attachments: true } } },
+      include: {
+        _count: { select: { attachments: true } },
+        offsetsAsExpense: { include: { credit: { select: { name: true, date: true } } } },
+      },
     }),
     db.budgetProfile.findFirst({
       where: { userId, isActive: true },
@@ -107,6 +110,18 @@ export default async function Home() {
   // This Month's Spending table
   const thisMonthKey = todayIso.slice(0, 7);
   const { rows: monthRows } = buildSpendingRows(transactions, thisMonthKey);
+
+  // Deposits available to attach to an expense as a repayment
+  const credits = transactions
+    .filter((t) => Number(t.amount) < 0)
+    .slice(0, 40)
+    .map((t) => ({
+      id: t.id,
+      amount: Math.abs(Number(t.amount)),
+      label: `${t.merchantName ?? t.name} · ${currency.format(Math.abs(Number(t.amount)))} · ${t.date
+        .toISOString()
+        .slice(0, 10)}`,
+    }));
 
   // Past months with any activity, newest first
   const pastMonths = [
@@ -254,7 +269,7 @@ export default async function Home() {
             <h2 className="mb-3 text-2xl font-bold text-thyme-900">
               This Month&apos;s Spending
             </h2>
-            <SpendingTable rows={monthRows} monthHref={`/month/${thisMonthKey}`} />
+            <SpendingTable rows={monthRows} monthHref={`/month/${thisMonthKey}`} credits={credits} />
           </section>
         )}
 

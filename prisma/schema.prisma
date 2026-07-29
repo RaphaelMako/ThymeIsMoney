@@ -148,8 +148,10 @@ model Transaction {
   bankAccount BankAccount           @relation(fields: [bankAccountId], references: [id], onDelete: Cascade)
   user        User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
   category    Category?             @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  attachments Attachment[]
-  catEvents   CategorizationEvent[]
+  attachments    Attachment[]
+  catEvents      CategorizationEvent[]
+  offsetsAsCredit  TransactionOffset[] @relation("OffsetCredit")
+  offsetsAsExpense TransactionOffset[] @relation("OffsetExpense")
 
   @@index([userId, date])
   @@index([categoryId])
@@ -168,6 +170,26 @@ model CategorizationEvent {
   toCategory   Category    @relation("toCategory", fields: [toCategoryId], references: [id], onDelete: Cascade)
 }
 
+/// Money coming back in against a specific expense — a friend repaying their
+/// share of a group purchase. The expense's effective cost, and therefore its
+/// category's spend, drops by the offset amount.
+model TransactionOffset {
+  id                   String   @id @default(cuid())
+  userId               String
+  creditTransactionId  String
+  expenseTransactionId String
+  amount               Decimal  @db.Decimal(14, 2)
+  note                 String?
+  createdAt            DateTime @default(now())
+
+  credit  Transaction @relation("OffsetCredit", fields: [creditTransactionId], references: [id], onDelete: Cascade)
+  expense Transaction @relation("OffsetExpense", fields: [expenseTransactionId], references: [id], onDelete: Cascade)
+
+  @@unique([creditTransactionId, expenseTransactionId])
+  @@index([userId])
+  @@index([expenseTransactionId])
+}
+
 model Attachment {
   id            String   @id @default(cuid())
   transactionId String
@@ -181,6 +203,14 @@ model Attachment {
 }
 
 // ---------- Budgeting ----------
+
+/// Where money arriving beyond the declared take-home income is directed.
+enum WindfallTarget {
+  SAVINGS
+  NEEDS
+  WANTS
+  CATEGORY
+}
 
 enum BudgetProfileType {
   FIFTY_THIRTY_TWENTY
@@ -206,6 +236,9 @@ model BudgetProfile {
   needsPct      Decimal           @default(0.5) @db.Decimal(5, 4)
   wantsPct      Decimal           @default(0.3) @db.Decimal(5, 4)
   savingsPct    Decimal           @default(0.2) @db.Decimal(5, 4)
+  // Unplanned income routing
+  windfallTarget     WindfallTarget @default(SAVINGS)
+  windfallCategoryId String?
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
 
@@ -226,6 +259,13 @@ model BudgetCategory {
   parentCategoryId String?
   sortOrder        Int         @default(0)
   monthlyLimit     Decimal     @default(0) @db.Decimal(14, 2)
+  // Rollover ("drip down"): carry an unspent surplus or an overspend into the
+  // next month. Optional cap, optional expiry after N idle months, and a
+  // manual reset that makes the carry start again from a given date.
+  rolloverEnabled     Boolean   @default(false)
+  rolloverCap         Decimal?  @db.Decimal(14, 2)
+  rolloverResetMonths Int?
+  rolloverResetAt     DateTime?
 
   budgetProfile  BudgetProfile @relation(fields: [budgetProfileId], references: [id], onDelete: Cascade)
   category       Category      @relation(fields: [categoryId], references: [id], onDelete: Cascade)

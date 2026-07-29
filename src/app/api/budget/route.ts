@@ -90,6 +90,22 @@ export async function PATCH(req: Request) {
       }
       data.monthlyIncome = income;
     }
+    if (typeof body.windfallTarget === "string") {
+      const target = body.windfallTarget;
+      if (!["SAVINGS", "NEEDS", "WANTS", "CATEGORY"].includes(target)) {
+        return NextResponse.json({ error: "Invalid windfall target." }, { status: 400 });
+      }
+      await db.budgetProfile.update({
+        where: { id: profile.id },
+        data: {
+          windfallTarget: target as "SAVINGS",
+          windfallCategoryId:
+            target === "CATEGORY" && typeof body.windfallCategoryId === "string"
+              ? body.windfallCategoryId
+              : null,
+        },
+      });
+    }
     if (body.needsPct !== undefined || body.wantsPct !== undefined) {
       const split = readSplit(body);
       if (!split) {

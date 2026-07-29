@@ -26,12 +26,24 @@ export default async function MonthPage({ params }: { params: Promise<{ month: s
     db.transaction.findMany({
       where: { userId, date: { gte: start, lt: end } },
       orderBy: { date: "desc" },
-      include: { _count: { select: { attachments: true } } },
+      include: {
+        _count: { select: { attachments: true } },
+        offsetsAsExpense: { include: { credit: { select: { name: true, date: true } } } },
+      },
     }),
     loadCategoryPayload(userId),
   ]);
 
   const { rows, totalSpend } = buildSpendingRows(transactions, month);
+  const credits = transactions
+    .filter((t) => Number(t.amount) < 0)
+    .map((t) => ({
+      id: t.id,
+      amount: Math.abs(Number(t.amount)),
+      label: `${t.merchantName ?? t.name} · ${currency.format(Math.abs(Number(t.amount)))} · ${t.date
+        .toISOString()
+        .slice(0, 10)}`,
+    }));
 
   return (
     <AppShell monthlyIncome={categoryPayload.monthlyIncome}>
@@ -55,7 +67,7 @@ export default async function MonthPage({ params }: { params: Promise<{ month: s
       <main className="mx-auto flex w-[85%] flex-1 flex-col gap-8 py-8">
         <section>
           <h2 className="mb-3 text-2xl font-bold text-thyme-900">Spending</h2>
-          <SpendingTable rows={rows} collapsible={false} />
+          <SpendingTable rows={rows} collapsible={false} credits={credits} />
         </section>
       </main>
     </div>

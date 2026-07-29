@@ -13,7 +13,14 @@ import {
 
 const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
-type Draft = { name: string; budget: string; parentId: string | null };
+type Draft = {
+  name: string;
+  budget: string;
+  parentId: string | null;
+  rolloverEnabled: boolean;
+  rolloverCap: string;
+  rolloverResetMonths: string;
+};
 
 export default function CategoryBreakdown({
   nodes,
@@ -77,7 +84,15 @@ function GroupTable({
     const next: Record<string, Draft> = {};
     const walk = (list: CategoryNode[], parentId: string | null) => {
       for (const n of list) {
-        next[n.id] = { name: n.name, budget: String(n.budget || ""), parentId };
+        next[n.id] = {
+          name: n.name,
+          budget: String(n.baseBudget || ""),
+          parentId,
+          rolloverEnabled: n.rollover.enabled,
+          rolloverCap: n.rollover.cap != null ? String(n.rollover.cap) : "",
+          rolloverResetMonths:
+            n.rollover.resetMonths != null ? String(n.rollover.resetMonths) : "",
+        };
         walk(n.children, n.id);
       }
     };
@@ -99,6 +114,10 @@ function GroupTable({
         name: d.name,
         parentCategoryId: d.parentId,
         monthlyLimit: d.budget === "" ? 0 : Number(d.budget),
+        rolloverEnabled: d.rolloverEnabled,
+        rolloverCap: d.rolloverCap === "" ? null : Number(d.rolloverCap),
+        rolloverResetMonths:
+          d.rolloverResetMonths === "" ? null : Number(d.rolloverResetMonths),
       }));
       const res = await fetch("/api/budget/categories", {
         method: "PATCH",
@@ -133,6 +152,20 @@ function GroupTable({
         return;
       }
       setNewName("");
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function resetRollover(id: string) {
+    setBusy(true);
+    try {
+      await fetch("/api/budget/categories", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ updates: [{ id, resetRolloverNow: true }] }),
+      });
       router.refresh();
     } finally {
       setBusy(false);
@@ -307,6 +340,19 @@ function GroupTable({
                       <>
                         {currency.format(budget)}
                         {isParent && <span className="ml-1 text-xs text-zinc-400">(sum)</span>}
+                        {!isParent && node.carry !== 0 && (
+                          <span
+                            title={`${currency.format(node.baseBudget)} budget ${
+                              node.carry > 0 ? "plus" : "minus"
+                            } ${currency.format(Math.abs(node.carry))} carried from last month`}
+                            className={`ml-1 text-xs ${
+                              node.carry > 0 ? "text-good-700" : "text-bad-600"
+                            }`}
+                          >
+                            {node.carry > 0 ? "+" : "−"}
+                            {currency.format(Math.abs(node.carry))}
+                          </span>
+                        )}
                       </>
                     )}
                   </td>
@@ -349,6 +395,53 @@ function GroupTable({
                           >
                             unnest
                           </button>
+                        )}
+                        {draft && !isParent && (
+                          <label
+                            title="Carry this category's surplus or overspend into next month"
+                            className="flex items-center gap-1 text-xs text-zinc-500"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={draft.rolloverEnabled}
+                              onChange={(e) =>
+                                setDraft(node.id, { rolloverEnabled: e.target.checked })
+                              }
+                            />
+                            roll
+                          </label>
+                        )}
+                        {draft?.rolloverEnabled && !isParent && (
+                          <>
+                            <input
+                              type="number"
+                              min={0}
+                              placeholder="cap"
+                              title="Largest balance that can be carried, in either direction"
+                              value={draft.rolloverCap}
+                              onChange={(e) => setDraft(node.id, { rolloverCap: e.target.value })}
+                              className="w-16 rounded-lg border border-zinc-300 px-1 py-1 text-xs text-black"
+                            />
+                            <input
+                              type="number"
+                              min={1}
+                              placeholder="exp"
+                              title="Wipe an untouched balance after this many idle months"
+                              value={draft.rolloverResetMonths}
+                              onChange={(e) =>
+                                setDraft(node.id, { rolloverResetMonths: e.target.value })
+                              }
+                              className="w-14 rounded-lg border border-zinc-300 px-1 py-1 text-xs text-black"
+                            />
+                            <button
+                              onClick={() => resetRollover(node.id)}
+                              disabled={busy}
+                              title="Set the carried balance back to zero"
+                              className="text-xs font-bold text-thyme-700 hover:underline"
+                            >
+                              reset
+                            </button>
+                          </>
                         )}
                         <button
                           onClick={() => remove(node.id)}

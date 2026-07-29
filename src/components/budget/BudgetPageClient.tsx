@@ -10,13 +10,14 @@ import {
   type CategoryNode,
 } from "@/lib/categories";
 import { flattenForAnalysis } from "@/lib/budgetInsights";
-import type { ProfileSummary } from "@/lib/budgetPage";
+import type { ProfileSummary, Windfall } from "@/lib/budgetPage";
 import BudgetHero, { HERO_COLORS, type HeroPair } from "./BudgetHero";
 import BudgetTypeCard from "./BudgetTypeCard";
 import SplitSlider, { type Split } from "./SplitSlider";
 import CategoryBreakdown from "./CategoryBreakdown";
 import BudgetVisualizer from "./BudgetVisualizer";
 import BudgetExtras from "./BudgetExtras";
+import ProfileSettings from "./ProfileSettings";
 
 const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 type CoreKey = "NEEDS" | "WANTS" | "SAVINGS";
@@ -32,6 +33,7 @@ export default function BudgetPageClient({
   todayIso,
   profile,
   profiles,
+  windfall,
 }: {
   name: string;
   nodes: CategoryNode[];
@@ -42,6 +44,7 @@ export default function BudgetPageClient({
   todayIso: string;
   profile: ProfileSummary;
   profiles: ProfileSummary[];
+  windfall: Windfall;
 }) {
   const router = useRouter();
   const [split, setSplit] = useState<Split>({
@@ -61,6 +64,15 @@ export default function BudgetPageClient({
     WANTS: income * split.wants,
     SAVINGS: income * split.savings,
   };
+  // Unplanned income tops up the group it is routed to. A windfall aimed at a
+  // single category lands in that category's group.
+  if (windfall.amount > 0) {
+    const targetGroup: CoreKey | null =
+      windfall.target === "CATEGORY"
+        ? ((nodes.find((n) => n.id === windfall.targetCategoryId)?.group ?? null) as CoreKey | null)
+        : (windfall.target as CoreKey);
+    if (targetGroup && targetGroup in allocations) allocations[targetGroup] += windfall.amount;
+  }
 
   const totals = useMemo(
     () => ({
@@ -197,6 +209,8 @@ export default function BudgetPageClient({
             </p>
           </div>
         )}
+
+        <ProfileSettings profile={profile} windfall={windfall} nodes={nodes} />
 
         <BudgetTypeCard split={split} />
 

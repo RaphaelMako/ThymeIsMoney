@@ -34,12 +34,24 @@ export const BAD = "#a8565c";
 export const isFavourable = (group: BudgetGroupKey, spent: number, budget: number): boolean =>
   group === "SAVINGS" ? spent >= budget : spent <= budget;
 
+export type RolloverInfo = {
+  enabled: boolean;
+  cap: number | null;
+  resetMonths: number | null;
+  resetFrom: string | null;
+};
+
 export type CategoryNode = {
   id: string;
   name: string;
   group: BudgetGroupKey;
-  /** Own limit; for a parent this is the sum of its children. */
+  /** Limit for this month including any rollover carry; a parent sums its children. */
   budget: number;
+  /** The limit before rollover is applied. */
+  baseBudget: number;
+  /** Balance carried in from previous months; positive means extra to spend. */
+  carry: number;
+  rollover: RolloverInfo;
   spent: number;
   children: CategoryNode[];
 };

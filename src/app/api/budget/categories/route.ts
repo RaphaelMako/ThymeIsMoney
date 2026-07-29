@@ -58,6 +58,11 @@ type Update = {
   parentCategoryId?: string | null;
   monthlyLimit?: number;
   sortOrder?: number;
+  rolloverEnabled?: boolean;
+  rolloverCap?: number | null;
+  rolloverResetMonths?: number | null;
+  /** true zeroes the carried balance from this month onward */
+  resetRolloverNow?: boolean;
 };
 
 /**
@@ -100,6 +105,16 @@ export async function PATCH(req: Request) {
           if (Number.isFinite(limit) && limit >= 0) placement.monthlyLimit = limit;
         }
         if (typeof u.sortOrder === "number") placement.sortOrder = u.sortOrder;
+        if (typeof u.rolloverEnabled === "boolean") placement.rolloverEnabled = u.rolloverEnabled;
+        if (u.rolloverCap !== undefined) {
+          const cap = u.rolloverCap === null ? null : Number(u.rolloverCap);
+          placement.rolloverCap = cap != null && Number.isFinite(cap) && cap >= 0 ? cap : null;
+        }
+        if (u.rolloverResetMonths !== undefined) {
+          const n = u.rolloverResetMonths === null ? null : Number(u.rolloverResetMonths);
+          placement.rolloverResetMonths = n != null && Number.isInteger(n) && n > 0 ? n : null;
+        }
+        if (u.resetRolloverNow) placement.rolloverResetAt = new Date();
 
         if (Object.keys(placement).length > 0) {
           await tx.budgetCategory.upsert({

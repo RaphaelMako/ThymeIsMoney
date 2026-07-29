@@ -61,6 +61,7 @@ export default async function BudgetPage() {
         todayIso={data.todayIso}
         profile={data.profile}
         profiles={data.profiles}
+        windfall={data.windfall}
       />
     </AppShell>
   );

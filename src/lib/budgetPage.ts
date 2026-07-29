@@ -2,6 +2,7 @@ import { db } from "./db";
 import { groupForPlaidCategory } from "./budget";
 import { detailLabel, round2, type BudgetGroupKey, type CategoryNode } from "./categories";
 import { monthsInSpan } from "./categoryDetail";
+import { carryInto, type RolloverSettings } from "./rollover";
 
 export type ProfileSummary = {
   id: string;
@@ -11,6 +12,16 @@ export type ProfileSummary = {
   needsPct: number;
   wantsPct: number;
   savingsPct: number;
+  windfallTarget: "SAVINGS" | "NEEDS" | "WANTS" | "CATEGORY";
+  windfallCategoryId: string | null;
+};
+
+export type Windfall = {
+  /** Income received this month beyond the declared take-home. */
+  amount: number;
+  target: "SAVINGS" | "NEEDS" | "WANTS" | "CATEGORY";
+  targetCategoryId: string | null;
+  targetLabel: string;
 };
 
 export type BudgetPageData = {
@@ -19,6 +30,7 @@ export type BudgetPageData = {
   nodes: CategoryNode[];
   /** Categories the user hasn't placed into a group yet. */
   unplaced: CategoryNode[];
+  windfall: Windfall;
   months: string[];
   /** categoryId -> month -> spent */
   monthlySpend: Record<string, Record<string, number>>;
@@ -109,12 +121,29 @@ export async function loadBudgetPage(userId: string, todayIso: string): Promise<
     db.categoryMapping.findMany({ where: { userId } }),
     db.transaction.findMany({
       where: { userId, amount: { gt: 0 }, plaidCategoryDetail: { not: null } },
-      select: { name: true, merchantName: true, amount: true, date: true, plaidCategoryDetail: true },
+        select: {
+        id: true,
+        name: true,
+        merchantName: true,
+        amount: true,
+        date: true,
+        plaidCategoryDetail: true,
+      },
     }),
   ]);
 
   const detailToCategory = new Map(mappings.map((m) => [m.plaidDetail, m.categoryId]));
   const placementByCategory = new Map(placements.map((p) => [p.categoryId, p]));
+
+  // Offsets reduce the effective cost of the expense they're attached to
+  const offsets = await db.transactionOffset.findMany({ where: { userId } });
+  const offsetByExpense = new Map<string, number>();
+  for (const o of offsets) {
+    offsetByExpense.set(
+      o.expenseTransactionId,
+      (offsetByExpense.get(o.expenseTransactionId) ?? 0) + Number(o.amount)
+    );
+  }
 
   const currentMonth = todayIso.slice(0, 7);
   const monthlySpend: Record<string, Record<string, number>> = {};
@@ -124,7 +153,8 @@ export async function loadBudgetPage(userId: string, todayIso: string): Promise<
     const categoryId = detailToCategory.get(t.plaidCategoryDetail as string);
     if (!categoryId) continue;
     const month = t.date.toISOString().slice(0, 7);
-    const amount = Number(t.amount);
+    // Never let repayments push an expense below zero
+    const amount = Math.max(Number(t.amount) - (offsetByExpense.get(t.id) ?? 0), 0);
 
     monthlySpend[categoryId] ??= {};
     monthlySpend[categoryId][month] = round2((monthlySpend[categoryId][month] ?? 0) + amount);
@@ -137,14 +167,36 @@ export async function loadBudgetPage(userId: string, todayIso: string): Promise<
   }
 
   // Build the tree from this profile's placements
+  const allMonths = monthsInSpan(
+    transactions.reduce((min, t) => {
+      const iso = t.date.toISOString().slice(0, 10);
+      return iso < min ? iso : min;
+    }, `${currentMonth}-01`),
+    todayIso
+  );
+
   const byId = new Map<string, CategoryNode>();
   for (const c of categories) {
     const placement = placementByCategory.get(c.id);
+    const base = placement ? Number(placement.monthlyLimit) : 0;
+    const settings: RolloverSettings = {
+      enabled: placement?.rolloverEnabled ?? false,
+      cap: placement?.rolloverCap != null ? Number(placement.rolloverCap) : null,
+      resetMonths: placement?.rolloverResetMonths ?? null,
+      resetFrom: placement?.rolloverResetAt
+        ? placement.rolloverResetAt.toISOString().slice(0, 7)
+        : null,
+    };
+    const carry = carryInto(allMonths, currentMonth, base, monthlySpend[c.id] ?? {}, settings);
+
     byId.set(c.id, {
       id: c.id,
       name: c.name,
       group: (placement?.group ?? "OTHER") as BudgetGroupKey,
-      budget: placement ? Number(placement.monthlyLimit) : 0,
+      budget: round2(base + carry),
+      baseBudget: base,
+      carry: round2(carry),
+      rollover: settings,
       spent: monthlySpend[c.id]?.[currentMonth] ?? 0,
       children: [],
     });
@@ -165,6 +217,29 @@ export async function loadBudgetPage(userId: string, todayIso: string): Promise<
     return iso < min ? iso : min;
   }, `${currentMonth}-01`);
 
+  // Income Plaid saw this month, against the declared take-home
+  const incomeRows = await db.transaction.findMany({
+    where: {
+      userId,
+      amount: { lt: 0 },
+      plaidCategoryPrimary: "INCOME",
+      date: {
+        gte: new Date(`${currentMonth}-01T00:00:00Z`),
+        lt: new Date(Date.UTC(Number(currentMonth.slice(0, 4)), Number(currentMonth.slice(5, 7)), 1)),
+      },
+    },
+    select: { amount: true },
+  });
+  const incomeThisMonth = incomeRows.reduce((sum, t) => sum + Math.abs(Number(t.amount)), 0);
+  const declared = Number(active?.monthlyIncome ?? 0);
+  const windfallAmount = round2(Math.max(incomeThisMonth - declared, 0));
+  const windfallTarget = (active?.windfallTarget ?? "SAVINGS") as Windfall["target"];
+  const windfallCategoryId = active?.windfallCategoryId ?? null;
+  const windfallLabel =
+    windfallTarget === "CATEGORY"
+      ? (categories.find((c) => c.id === windfallCategoryId)?.name ?? "a category")
+      : windfallTarget.charAt(0) + windfallTarget.slice(1).toLowerCase();
+
   const toSummary = (p: (typeof profileRows)[number]): ProfileSummary => ({
     id: p.id,
     name: p.name,
@@ -173,6 +248,8 @@ export async function loadBudgetPage(userId: string, todayIso: string): Promise<
     needsPct: Number(p.needsPct),
     wantsPct: Number(p.wantsPct),
     savingsPct: Number(p.savingsPct),
+    windfallTarget: p.windfallTarget as Windfall["target"],
+    windfallCategoryId: p.windfallCategoryId,
   });
 
   return {
@@ -180,6 +257,12 @@ export async function loadBudgetPage(userId: string, todayIso: string): Promise<
     profiles: profileRows.map(toSummary),
     nodes,
     unplaced,
+    windfall: {
+      amount: windfallAmount,
+      target: windfallTarget,
+      targetCategoryId: windfallCategoryId,
+      targetLabel: windfallLabel,
+    },
     // Full history; the visualizer slices its own window from today backwards
     months: monthsInSpan(earliest, todayIso),
     monthlySpend,

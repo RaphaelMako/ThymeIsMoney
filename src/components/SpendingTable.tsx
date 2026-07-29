@@ -2,7 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCategoryModal } from "./CategoryModal";
+
+/** An incoming deposit available to offset an expense. */
+export type CreditOption = { id: string; label: string; amount: number };
 
 export type SpendingRow = {
   id: string;
@@ -11,7 +15,10 @@ export type SpendingRow = {
   category: string;
   /** Raw Plaid primary, used to open the category detail modal. */
   categoryKey: string | null;
-  cost: string; // pre-formatted
+  cost: string; // pre-formatted, net of any repayments
+  /** Set only when repayments reduced the cost, so the original can be shown. */
+  grossCost: string | null;
+  offsets: { id: string; amount: number; label: string }[];
   description: string | null;
   receipts: number;
   /** share of this month's spending, null for transfers/loan payments */
@@ -24,15 +31,48 @@ export default function SpendingTable({
   rows,
   collapsible = true,
   monthHref,
+  credits = [],
 }: {
   rows: SpendingRow[];
   /** When false, every transaction is shown with no expand/collapse toggle. */
   collapsible?: boolean;
   /** When set, a link to that month's summary page sits in the footer. */
   monthHref?: string;
+  /** Deposits that can be attached to an expense as a repayment. */
+  credits?: CreditOption[];
 }) {
+  const router = useRouter();
   const [expanded, setExpanded] = useState(false);
+  const [linking, setLinking] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const modal = useCategoryModal();
+
+  async function attach(expenseId: string, creditId: string) {
+    setBusy(true);
+    try {
+      await fetch("/api/transactions/offsets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ expenseTransactionId: expenseId, creditTransactionId: creditId }),
+      });
+      setLinking(null);
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function detach(offsetId: string) {
+    setBusy(true);
+    try {
+      await fetch(`/api/transactions/offsets?id=${encodeURIComponent(offsetId)}`, {
+        method: "DELETE",
+      });
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
   const visible = expanded || !collapsible ? rows : rows.slice(0, INITIAL_ROWS);
   const hiddenCount = collapsible ? rows.length - INITIAL_ROWS : 0;
 
@@ -53,6 +93,7 @@ export default function SpendingTable({
               <th className="px-4 py-3 font-medium">Description</th>
               <th className="px-4 py-3 text-center font-medium">Receipts</th>
               <th className="px-4 py-3 text-right font-medium">Percent of Monthly</th>
+              {credits.length > 0 && <th className="px-4 py-3 font-medium">Repaid</th>}
             </tr>
           </thead>
           <tbody>
@@ -75,7 +116,16 @@ export default function SpendingTable({
                   )}
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 text-right font-medium text-zinc-900">
-                  {row.cost}
+                  {row.grossCost ? (
+                    <span title={`${row.grossCost} before repayments`}>
+                      <span className="mr-1 text-xs font-normal text-zinc-400 line-through">
+                        {row.grossCost}
+                      </span>
+                      {row.cost}
+                    </span>
+                  ) : (
+                    row.cost
+                  )}
                 </td>
                 <td className="max-w-56 truncate px-4 py-3 text-zinc-500">
                   {row.description ?? "—"}
@@ -86,6 +136,47 @@ export default function SpendingTable({
                 <td className="px-4 py-3 text-right text-zinc-500">
                   {row.percentOfMonthly != null ? `${row.percentOfMonthly.toFixed(1)}%` : "—"}
                 </td>
+                {credits.length > 0 && (
+                  <td className="px-4 py-3 text-sm">
+                    {row.offsets.map((o) => (
+                      <span key={o.id} className="mr-2 whitespace-nowrap text-zinc-500">
+                        {o.label}
+                        <button
+                          onClick={() => detach(o.id)}
+                          disabled={busy}
+                          title="Remove this repayment"
+                          className="ml-1 text-bad-600 hover:underline"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                    {linking === row.id ? (
+                      <select
+                        autoFocus
+                        defaultValue=""
+                        disabled={busy}
+                        onChange={(e) => e.target.value && attach(row.id, e.target.value)}
+                        onBlur={() => setLinking(null)}
+                        className="rounded-lg border border-zinc-300 px-2 py-1 text-xs text-black"
+                      >
+                        <option value="">Choose a deposit…</option>
+                        {credits.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.label}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <button
+                        onClick={() => setLinking(row.id)}
+                        className="whitespace-nowrap text-xs font-bold text-thyme-800 hover:underline"
+                      >
+                        + link repayment
+                      </button>
+                    )}
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
