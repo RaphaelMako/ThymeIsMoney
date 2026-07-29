@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { monthLabelShort } from "@/lib/categoryDetail";
-import { GROUP_META, type BudgetGroupKey } from "@/lib/categories";
+import { GROUP_META } from "@/lib/categories";
 import type { FlatCategory } from "@/lib/budgetInsights";
 
 const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
@@ -28,12 +28,6 @@ function heatColor(ratio: number | null): string {
   if (ratio > 0.9) return "#d3c37f";
   if (ratio > 0.5) return "#84a473";
   return "#bcd6b0";
-}
-
-/** Soft-edged dot: the cell colour at the centre, fading out toward the rim. */
-function heatFill(ratio: number | null): string {
-  const base = heatColor(ratio);
-  return `radial-gradient(circle at 50% 50%, ${base} 0%, ${base} 40%, ${base}99 70%, ${base}1a 100%)`;
 }
 
 export default function BudgetExtras({
@@ -85,60 +79,66 @@ function Heatmap({ categories, months }: { categories: FlatCategory[]; months: s
   }
 
   return (
-    <div className="overflow-x-auto">
-      <table className="border-separate border-spacing-2 text-xs">
-        <thead>
-          <tr>
-            <th className="sticky left-0 bg-white pr-3 text-left font-medium text-zinc-500">
-              Category
-            </th>
-            {months.map((m) => (
-              <th key={m} className="px-1 font-medium text-zinc-500">
-                {monthLabelShort(m)}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {categories.map((c) => (
-            <tr key={c.id}>
-              <td className="sticky left-0 whitespace-nowrap bg-white pr-3 font-bold text-zinc-700">
-                {c.name}
-              </td>
-              {months.map((m) => {
-                const spent = c.monthly[m] ?? 0;
-                const ratio = spent === 0 ? null : spent / c.budget;
-                return (
-                  <td key={m}>
-                    <div
-                      title={`${c.name}, ${monthLabelShort(m)} — ${currency.format(spent)} of ${currency.format(c.budget)}${ratio ? ` (${Math.round(ratio * 100)}%)` : ""}`}
-                      className="mx-auto h-10 w-10 rounded-full border border-black/70"
-                      style={{ background: heatFill(ratio) }}
-                    />
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <div className="mt-4 flex flex-wrap items-center gap-4 text-xs text-zinc-600">
-        {[
-          { label: "No spend", ratio: null },
-          { label: "Well under", ratio: 0.3 },
-          { label: "Under", ratio: 0.7 },
-          { label: "Near budget", ratio: 0.95 },
-          { label: "Over", ratio: 1.05 },
-          { label: "Well over", ratio: 1.3 },
-        ].map((k) => (
-          <span key={k.label} className="flex items-center gap-1.5">
-            <span
-              className="h-4 w-4 rounded-full border border-black/70"
-              style={{ background: heatFill(k.ratio) }}
-            />
-            {k.label}
+    <div>
+      {/*
+        GitHub-contributions style: one square per category-month, sized by the
+        grid rather than fixed pixels so the whole widget fits its container
+        without scrolling however many months are in range.
+      */}
+      <div
+        className="grid gap-1"
+        style={{ gridTemplateColumns: `minmax(7rem, max-content) repeat(${months.length}, minmax(0, 1fr))` }}
+      >
+        <span />
+        {months.map((m) => (
+          <span key={m} className="truncate text-center text-[10px] text-zinc-500">
+            {monthLabelShort(m).replace(" ", "\u2009")}
           </span>
         ))}
+
+        {categories.map((c) => (
+          <Fragment key={c.id}>
+            <span className="truncate pr-2 text-right text-xs font-bold leading-none text-zinc-700">
+              {c.name}
+            </span>
+            {months.map((m) => {
+              const spent = c.monthly[m] ?? 0;
+              const ratio = spent === 0 ? null : spent / c.budget;
+              return (
+                <span
+                  key={m}
+                  title={`${c.name}, ${monthLabelShort(m)} — ${currency.format(spent)} of ${currency.format(c.budget)}${ratio ? ` (${Math.round(ratio * 100)}%)` : ""}`}
+                  className="aspect-square w-full rounded-[3px] border border-black/25"
+                  style={{ backgroundColor: heatColor(ratio) }}
+                />
+              );
+            })}
+          </Fragment>
+        ))}
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-zinc-600">
+        <span>Less</span>
+        {[null, 0.3, 0.7, 0.95, 1.05, 1.3].map((r, i) => (
+          <span
+            key={i}
+            title={
+              r === null
+                ? "No spend"
+                : r < 0.9
+                  ? "Under budget"
+                  : r <= 1
+                    ? "Near budget"
+                    : "Over budget"
+            }
+            className="h-3.5 w-3.5 rounded-[3px] border border-black/25"
+            style={{ backgroundColor: heatColor(r) }}
+          />
+        ))}
+        <span>More</span>
+        <span className="ml-2 text-zinc-400">
+          Green is under budget, amber near it, red over.
+        </span>
       </div>
     </div>
   );

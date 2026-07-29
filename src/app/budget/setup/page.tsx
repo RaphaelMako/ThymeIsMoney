@@ -10,7 +10,12 @@ import type { BudgetGroupKey } from "@/lib/categories";
 
 export const metadata = { title: "Organise categories — Thyme" };
 
-export default async function BudgetSetupPage() {
+export default async function BudgetSetupPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string; category?: string }>;
+}) {
+  const { tab, category: focusCategoryId } = await searchParams;
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
   const userId = session.user.id;
@@ -42,6 +47,10 @@ export default async function BudgetSetupPage() {
       group: (placement?.group ?? "OTHER") as BudgetGroupKey,
       parentCategoryId: placement?.parentCategoryId ?? null,
       suggestedGroup: groupForPlaidCategory(c.plaidPrimary),
+      monthlyLimit: placement ? Number(placement.monthlyLimit) : 0,
+      rolloverEnabled: placement?.rolloverEnabled ?? false,
+      rolloverCap: placement?.rolloverCap != null ? Number(placement.rolloverCap) : null,
+      rolloverResetMonths: placement?.rolloverResetMonths ?? null,
     };
   });
 
@@ -51,6 +60,16 @@ export default async function BudgetSetupPage() {
         categories={setupCategories}
         profiles={profiles.map((p) => ({ id: p.id, name: p.name, isActive: p.isActive }))}
         activeProfileName={active.name}
+        income={Number(active.monthlyIncome ?? 0)}
+        initialSplit={{
+          needs: Number(active.needsPct),
+          wants: Number(active.wantsPct),
+          savings: Number(active.savingsPct),
+        }}
+        windfallTarget={active.windfallTarget}
+        windfallCategoryId={active.windfallCategoryId}
+        initialTab={tab === "amounts" || tab === "settings" ? tab : "categories"}
+        focusCategoryId={focusCategoryId}
       />
     </AppShell>
   );

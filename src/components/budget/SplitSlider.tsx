@@ -28,8 +28,12 @@ export default function SplitSlider({
 }) {
   const trackRef = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState<0 | 1 | null>(null);
+  // Mirrored in a ref so the pointer listeners always see the current split
+  // without being torn down and re-attached on every move.
   const latest = useRef(split);
-  latest.current = split;
+  useEffect(() => {
+    latest.current = split;
+  }, [split]);
 
   const applyFromPointer = useCallback(
     (boundary: 0 | 1, clientX: number) => {

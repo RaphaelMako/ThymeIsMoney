@@ -1,28 +1,40 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 import { Cell, Pie, PieChart, ResponsiveContainer } from "recharts";
 import { GROUP_META } from "@/lib/categories";
 import type { Split } from "./SplitSlider";
 
 const STORAGE_KEY = "thyme.hideBudgetTypeSummary";
 
+/** Minimal store around the one localStorage flag, so reads stay hydration-safe. */
+const listeners = new Set<() => void>();
+const notify = () => listeners.forEach((l) => l());
+const preferenceStore = {
+  subscribe(listener: () => void) {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  },
+  // The server has no localStorage, so it always renders the summary visible
+  getSnapshot: () => window.localStorage.getItem(STORAGE_KEY) === "1",
+  getServerSnapshot: () => false,
+};
+
 export default function BudgetTypeCard({ split }: { split: Split }) {
-  const [hidden, setHidden] = useState<boolean | null>(null);
+  const hidden = useSyncExternalStore(
+    preferenceStore.subscribe,
+    preferenceStore.getSnapshot,
+    preferenceStore.getServerSnapshot
+  );
 
-  // Read after mount so the server and client markup agree
-  useEffect(() => {
-    setHidden(window.localStorage.getItem(STORAGE_KEY) === "1");
-  }, []);
-
-  const hide = () => {
+  const hide = useCallback(() => {
     window.localStorage.setItem(STORAGE_KEY, "1");
-    setHidden(true);
-  };
-  const show = () => {
+    notify();
+  }, []);
+  const show = useCallback(() => {
     window.localStorage.removeItem(STORAGE_KEY);
-    setHidden(false);
-  };
+    notify();
+  }, []);
 
   const data = [
     { ...GROUP_META[0], value: split.needs },

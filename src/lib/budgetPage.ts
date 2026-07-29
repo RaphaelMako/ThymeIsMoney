@@ -1,6 +1,7 @@
 import { db } from "./db";
 import { groupForPlaidCategory } from "./budget";
 import { detailLabel, round2, type BudgetGroupKey, type CategoryNode } from "./categories";
+import { PLAID_TAXONOMY } from "./plaidTaxonomy";
 import { monthsInSpan } from "./categoryDetail";
 import { carryInto, type RolloverSettings } from "./rollover";
 
@@ -44,10 +45,20 @@ export type BudgetPageData = {
  * itself carries no placement — that lives per profile.
  */
 export async function ensureCategoriesSeeded(userId: string): Promise<void> {
-  const rows = await db.transaction.groupBy({
+  // Seed the whole Plaid taxonomy, plus anything Plaid has actually sent that
+  // isn't in it, so a new profile lists every category from the start.
+  const observed = await db.transaction.groupBy({
     by: ["plaidCategoryPrimary", "plaidCategoryDetail"],
     where: { userId, amount: { gt: 0 }, plaidCategoryDetail: { not: null } },
   });
+  const known = new Set(PLAID_TAXONOMY.map((c) => c.detail));
+  const rows = [
+    ...PLAID_TAXONOMY.map((c) => ({
+      plaidCategoryPrimary: c.primary,
+      plaidCategoryDetail: c.detail,
+    })),
+    ...observed.filter((r) => r.plaidCategoryDetail && !known.has(r.plaidCategoryDetail)),
+  ];
 
   const [mappings, categories] = await Promise.all([
     db.categoryMapping.findMany({ where: { userId }, select: { plaidDetail: true } }),
