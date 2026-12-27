@@ -5,6 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { GROUP_SHARE } from "@/lib/budget";
+import { currency } from "@/lib/format";
+import { GROUP_META } from "@/lib/theme";
+import Button from "./ui/Button";
+import ModalShell from "./ui/ModalShell";
 
 type Ctx = { openBudget: () => void };
 const AppShellContext = createContext<Ctx | null>(null);
@@ -13,14 +17,6 @@ const AppShellContext = createContext<Ctx | null>(null);
 export function useAppShell() {
   return useContext(AppShellContext);
 }
-
-const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
-
-const GROUPS = [
-  { key: "NEEDS", label: "Needs", blurb: "Rent, groceries, transport, bills", color: "#396e77" },
-  { key: "WANTS", label: "Wants", blurb: "Eating out, entertainment, travel", color: "#5c7f46" },
-  { key: "SAVINGS", label: "Savings", blurb: "Transfers to savings and investments", color: "#7c3f4e" },
-] as const;
 
 export default function AppShell({
   monthlyIncome,
@@ -39,10 +35,9 @@ export default function AppShell({
   const value = useMemo(() => ({ openBudget }), [openBudget]);
 
   useEffect(() => {
+    // The budget dialog closes itself — ModalShell owns escape for dialogs.
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setNavOpen(false);
-      setBudgetOpen(false);
+      if (e.key === "Escape") setNavOpen(false);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -160,14 +155,6 @@ function BudgetEditor({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = previous;
-    };
-  }, []);
-
   const parsed = Number(income);
   const valid = Number.isFinite(parsed) && parsed > 0;
 
@@ -194,25 +181,7 @@ function BudgetEditor({
   }
 
   return (
-    <div
-      onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Budget"
-        onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-xl overflow-hidden rounded-3xl bg-white p-8 shadow-2xl"
-      >
-        <button
-          onClick={onClose}
-          aria-label="Close"
-          className="absolute right-5 top-5 flex h-9 w-9 items-center justify-center rounded-full text-2xl text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
-        >
-          ×
-        </button>
-
+    <ModalShell label="Budget" onClose={onClose}>
         <h2 className="text-3xl font-bold text-thyme-900">
           {currentIncome ? "Edit your budget" : "Create your budget"}
         </h2>
@@ -243,7 +212,7 @@ function BudgetEditor({
           </label>
 
           <div className="mt-6 flex flex-col gap-2">
-            {GROUPS.map((g) => (
+            {GROUP_META.map((g) => (
               <div
                 key={g.key}
                 className="flex items-center justify-between rounded-xl bg-zinc-50 px-4 py-3"
@@ -273,13 +242,16 @@ function BudgetEditor({
           {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
 
           <div className="mt-6 flex items-center gap-3">
-            <button
+            <Button
               type="submit"
-              disabled={busy || !valid}
-              className="rounded-xl bg-thyme-800 px-5 py-3 text-base font-bold text-white transition-colors hover:bg-thyme-700 disabled:opacity-50"
+              variant="primary"
+              size="lg"
+              disabled={!valid}
+              busy={busy}
+              busyLabel="Saving…"
             >
-              {busy ? "Saving…" : currentIncome ? "Update budget" : "Create budget"}
-            </button>
+              {currentIncome ? "Update budget" : "Create budget"}
+            </Button>
             <button
               type="button"
               onClick={onClose}
@@ -296,7 +268,6 @@ function BudgetEditor({
             </p>
           )}
         </form>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

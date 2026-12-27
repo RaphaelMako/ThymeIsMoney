@@ -5,6 +5,7 @@ import { loadBudgetPage } from "@/lib/budgetPage";
 import { loadCategoryPayload } from "@/lib/categoryPayload";
 import AppShell from "@/components/AppShell";
 import BudgetPageClient from "@/components/budget/BudgetPageClient";
+import { buttonClass } from "@/components/ui/Button";
 
 export const metadata = { title: "Budget — Thyme" };
 
@@ -37,10 +38,7 @@ export default async function BudgetPage() {
               monthly take-home income — Thyme will seed your categories from your transaction
               history and split them across needs, wants and savings.
             </p>
-            <Link
-              href="/"
-              className="rounded-xl bg-thyme-800 px-5 py-3 text-base font-bold text-white hover:bg-thyme-700"
-            >
+            <Link href="/" className={buttonClass("primary", "lg")}>
               Back to dashboard
             </Link>
           </main>

@@ -27,14 +27,6 @@ export function daysInMonth(month: string): number {
   return new Date(Date.UTC(y, m, 0)).getUTCDate();
 }
 
-export function monthLabelShort(month: string): string {
-  return new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en-US", {
-    month: "short",
-    year: "2-digit",
-    timeZone: "UTC",
-  });
-}
-
 /** Inclusive lower bound for a list range. */
 export function rangeStart(range: ListRange, todayIso: string): string {
   const [y, m, d] = todayIso.split("-").map(Number);

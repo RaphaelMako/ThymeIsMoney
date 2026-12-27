@@ -5,11 +5,10 @@ import { db } from "@/lib/db";
 import SpendingTable from "@/components/SpendingTable";
 import CategoryModalProvider from "@/components/CategoryModal";
 import AppShell from "@/components/AppShell";
-import { buildSpendingRows, monthLabel } from "@/lib/spendingRows";
+import { buildSpendingRows } from "@/lib/spendingRows";
+import { currency, monthLabel } from "@/lib/format";
 import { loadCategoryPayload } from "@/lib/categoryPayload";
 import { budgetedTransactionsWhere } from "@/lib/budgetScope";
-
-const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
 export default async function MonthPage({ params }: { params: Promise<{ month: string }> }) {
   const { month } = await params;

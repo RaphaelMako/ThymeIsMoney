@@ -1,16 +1,10 @@
 "use client";
 
 import { Fragment, useMemo, useState } from "react";
-import { monthLabelShort } from "@/lib/categoryDetail";
-import { GROUP_META } from "@/lib/categories";
+import { currency, currency0, monthLabelShort } from "@/lib/format";
+import { BAD, CHART, GOOD, GROUP_META, heatColor } from "@/lib/theme";
 import type { FlatCategory } from "@/lib/budgetInsights";
-
-const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
-const currency0 = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  maximumFractionDigits: 0,
-});
+import ToggleGroup from "../ui/Toggle";
 
 const VIEWS = [
   { key: "heatmap", label: "Heatmap" },
@@ -19,16 +13,6 @@ const VIEWS = [
   { key: "pace", label: "Group pace" },
 ] as const;
 type ViewKey = (typeof VIEWS)[number]["key"];
-
-/** Green under budget, amber near it, red over. */
-function heatColor(ratio: number | null): string {
-  if (ratio === null) return "#f4f4f5";
-  if (ratio > 1.15) return "#a8565c";
-  if (ratio > 1.0) return "#cf9a70";
-  if (ratio > 0.9) return "#d3c37f";
-  if (ratio > 0.5) return "#84a473";
-  return "#bcd6b0";
-}
 
 export default function BudgetExtras({
   categories,
@@ -50,19 +34,7 @@ export default function BudgetExtras({
     <section>
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <h2 className="text-4xl font-bold text-thyme-900">More Views</h2>
-        <div className="ml-auto flex flex-wrap gap-2">
-          {VIEWS.map((v) => (
-            <button
-              key={v.key}
-              onClick={() => setView(v.key)}
-              className={`rounded-full px-4 py-1.5 text-xs font-bold transition-colors ${
-                view === v.key ? "bg-thyme-800 text-white" : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200"
-              }`}
-            >
-              {v.label}
-            </button>
-          ))}
-        </div>
+        <ToggleGroup options={VIEWS} value={view} onChange={setView} className="ml-auto" />
       </div>
 
       {view === "heatmap" && <Heatmap categories={budgeted} months={months} />}
@@ -182,7 +154,7 @@ function Ranking({ categories, months }: { categories: FlatCategory[]; months: s
                 className="h-3.5 rounded-full"
                 style={{
                   width: `${Math.min((r.average / scale) * 100, 100)}%`,
-                  backgroundColor: over ? "#a8565c" : "#5c7f46",
+                  backgroundColor: over ? BAD : GOOD,
                 }}
               />
               <span
@@ -221,7 +193,7 @@ function Merchants({ merchants }: { merchants: { name: string; total: number; co
           <div className="h-3.5 w-full rounded-full bg-zinc-100">
             <div
               className="h-3.5 rounded-full"
-              style={{ width: `${(m.total / max) * 100}%`, backgroundColor: "#85C3CE" }}
+              style={{ width: `${(m.total / max) * 100}%`, backgroundColor: CHART.spend }}
             />
           </div>
         </div>
@@ -263,11 +235,11 @@ function GroupPace({
             <div className="relative h-9 w-full overflow-hidden rounded-xl bg-zinc-100">
               <div
                 className="absolute inset-y-0 left-0 rounded-xl"
-                style={{ width: `${(projected / scale) * 100}%`, backgroundColor: "#1B4C54" }}
+                style={{ width: `${(projected / scale) * 100}%`, backgroundColor: CHART.budget }}
               />
               <div
                 className="absolute inset-y-0 left-0 rounded-xl"
-                style={{ width: `${(spent / scale) * 100}%`, backgroundColor: "#85C3CE" }}
+                style={{ width: `${(spent / scale) * 100}%`, backgroundColor: CHART.spend }}
               />
               <div
                 className="absolute inset-y-0 w-0.5 bg-thyme-950"

@@ -16,11 +16,10 @@ import Link from "next/link";
 import SpendingTable from "@/components/SpendingTable";
 import CategoryModalProvider from "@/components/CategoryModal";
 import AppShell from "@/components/AppShell";
-import { buildSpendingRows, monthLabel } from "@/lib/spendingRows";
+import { buildSpendingRows } from "@/lib/spendingRows";
+import { currency, longDate, monthLabel } from "@/lib/format";
 import { loadCategoryPayload } from "@/lib/categoryPayload";
 import AccountToggle from "@/components/AccountToggle";
-
-const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
 export default async function Home() {
   const session = await auth();
@@ -199,14 +198,7 @@ export default async function Home() {
                       <td className="px-4 py-3 font-medium text-zinc-900">
                         {t.merchantName ?? t.name}
                       </td>
-                      <td className="px-4 py-3 text-zinc-500">
-                        {t.date.toLocaleDateString("en-US", {
-                          month: "long",
-                          day: "numeric",
-                          year: "numeric",
-                          timeZone: "UTC",
-                        })}
-                      </td>
+                      <td className="px-4 py-3 text-zinc-500">{longDate(t.date)}</td>
                       <td className="px-4 py-3 capitalize text-zinc-500">
                         {t.plaidCategoryPrimary?.replaceAll("_", " ").toLowerCase() ?? "—"}
                       </td>

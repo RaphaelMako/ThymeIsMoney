@@ -3,17 +3,19 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { GROUP_META, groupTotals, type CategoryNode } from "@/lib/categories";
+import { groupTotals, type CategoryNode } from "@/lib/categories";
+import { currency } from "@/lib/format";
+import { CHART, GROUP_META } from "@/lib/theme";
 import { flattenForAnalysis } from "@/lib/budgetInsights";
 import type { ProfileSummary, Windfall } from "@/lib/budgetPage";
-import BudgetHero, { HERO_COLORS, type HeroPair } from "./BudgetHero";
+import BudgetHero, { type HeroPair } from "./BudgetHero";
+import { buttonClass } from "../ui/Button";
 import BudgetTypeCard from "./BudgetTypeCard";
 import SplitSlider, { type Split } from "./SplitSlider";
 import CategoryBreakdown from "./CategoryBreakdown";
 import BudgetVisualizer from "./BudgetVisualizer";
 import BudgetExtras from "./BudgetExtras";
 
-const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 type CoreKey = "NEEDS" | "WANTS" | "SAVINGS";
 const CORE: CoreKey[] = ["NEEDS", "WANTS", "SAVINGS"];
 
@@ -79,8 +81,8 @@ export default function BudgetPageClient({
     label: GROUP_META.find((g) => g.key === key)!.label,
     spent: totals[key].spent,
     budget: allocations[key],
-    spentColor: HERO_COLORS.groupSpent,
-    budgetColor: HERO_COLORS.groupBudget,
+    spentColor: CHART.spend,
+    budgetColor: CHART.budget,
     spentLabel: key === "SAVINGS" ? "Saved" : "Spent",
     favourableWhenOver: key === "SAVINGS",
   }));
@@ -89,8 +91,8 @@ export default function BudgetPageClient({
     label: "Total",
     spent: totalSpent,
     budget: income,
-    spentColor: HERO_COLORS.totalSpent,
-    budgetColor: HERO_COLORS.totalBudget,
+    spentColor: CHART.totalSpent,
+    budgetColor: CHART.totalBudget,
   });
 
   const flat = useMemo(() => flattenForAnalysis(nodes, monthlySpend), [nodes, monthlySpend]);
@@ -130,10 +132,7 @@ export default function BudgetPageClient({
               ))}
             </select>
           </label>
-          <Link
-            href="/budget/setup"
-            className="rounded-full bg-thyme-100 px-4 py-1.5 text-xs font-bold text-thyme-800 hover:bg-thyme-200"
-          >
+          <Link href="/budget/setup" className={buttonClass("quiet")}>
             Edit this budget
           </Link>
         </div>
@@ -160,10 +159,7 @@ export default function BudgetPageClient({
         <section>
           <div className="mb-2 flex flex-wrap items-center gap-3">
             <h2 className="text-4xl font-bold text-thyme-900">Your Split</h2>
-            <Link
-              href="/budget/setup?tab=settings"
-              className="ml-auto rounded-full bg-thyme-100 px-4 py-1.5 text-xs font-bold text-thyme-800 hover:bg-thyme-200"
-            >
+            <Link href="/budget/setup?tab=settings" className={`ml-auto ${buttonClass("quiet")}`}>
               Edit split and income
             </Link>
           </div>

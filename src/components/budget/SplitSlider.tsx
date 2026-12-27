@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { GROUP_META } from "@/lib/categories";
+import { currency } from "@/lib/format";
+import { GROUP_META } from "@/lib/theme";
 
 export type Split = { needs: number; wants: number; savings: number };
 
 const MIN = 0.05;
-const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
 /**
  * Three segments summing to 1, adjusted by dragging the two boundaries.

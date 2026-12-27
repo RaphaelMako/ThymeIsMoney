@@ -1,13 +1,12 @@
 import type { Transaction } from "@prisma/client";
 import type { SpendingRow } from "@/components/SpendingTable";
 import { isSpend, prettyCategory } from "./insights";
+import { currency, longDate } from "./format";
 
 type TxnWithAttachments = Transaction & {
   _count: { attachments: number };
   offsetsAsExpense?: { id: string; amount: unknown; credit: { name: string; date: Date } }[];
 };
-
-const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
 /** Rows for one month's spending table, with each row's share of that month's spend. */
 export function buildSpendingRows(
@@ -43,12 +42,7 @@ export function buildSpendingRows(
     return {
       id: t.id,
       name: t.merchantName ?? t.name,
-      date: t.date.toLocaleDateString("en-US", {
-        month: "long",
-        day: "numeric",
-        year: "numeric",
-        timeZone: "UTC",
-      }),
+      date: longDate(t.date),
       category: t.plaidCategoryPrimary ? prettyCategory(t.plaidCategoryPrimary) : "—",
       categoryKey: t.plaidCategoryPrimary,
       cost: currency.format(amount),
@@ -62,12 +56,4 @@ export function buildSpendingRows(
   });
 
   return { rows, totalSpend };
-}
-
-export function monthLabel(monthKey: string): string {
-  return new Date(`${monthKey}-01T00:00:00Z`).toLocaleDateString("en-US", {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  });
 }

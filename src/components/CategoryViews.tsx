@@ -17,31 +17,12 @@ import {
   cumulativeSeries,
   dailyOverSpan,
   merchantTotals,
-  monthLabelShort,
   monthlyHistory,
   projectMonthEnd,
   type CategoryTxn,
 } from "@/lib/categoryDetail";
-
-export const SPEND_COLOR = "#85C3CE";
-export const AVERAGE_COLOR = "#396E77";
-export const BUDGET_COLOR = "#1B4C54";
-
-const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
-const currency0 = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  maximumFractionDigits: 0,
-});
-
-const tooltipStyle = { fontSize: 12, borderRadius: 8, border: "1px solid #e4e4e7" };
-
-const dayLabel = (iso: string) =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  });
+import { currency, currency0, dayLabel, monthLabelShort } from "@/lib/format";
+import { CHART, axisLine, axisTick, tooltipStyle } from "@/lib/theme";
 
 function Empty({ children }: { children: React.ReactNode }) {
   return <p className="flex h-full items-center justify-center text-sm text-zinc-400">{children}</p>;
@@ -113,9 +94,9 @@ export function BarsView({
   months: number;
 }) {
   const series = [
-    { key: "budget", label: months > 1 ? "Budget" : "Monthly Budget", value: budget ?? 0, color: BUDGET_COLOR },
-    { key: "average", label: months > 1 ? "Expected" : "Monthly Average", value: average, color: AVERAGE_COLOR },
-    { key: "spend", label: months > 1 ? "Actual Spend" : "Monthly Spend", value: spend, color: SPEND_COLOR },
+    { key: "budget", label: months > 1 ? "Budget" : "Monthly Budget", value: budget ?? 0, color: CHART.budget },
+    { key: "average", label: months > 1 ? "Expected" : "Monthly Average", value: average, color: CHART.average },
+    { key: "spend", label: months > 1 ? "Actual Spend" : "Monthly Spend", value: spend, color: CHART.spend },
   ]
     .filter((s) => s.value > 0)
     .sort((a, b) => b.value - a.value);
@@ -206,13 +187,13 @@ export function CumulativeMonthView({
       <LineChart data={data} margin={{ top: 20, right: 16, bottom: 4, left: 4 }}>
         <XAxis
           dataKey="day"
-          tick={{ fontSize: 10, fill: "#71717a" }}
-          axisLine={{ stroke: "#d4d4d8" }}
+          tick={axisTick}
+          axisLine={axisLine}
           tickLine={false}
         />
         <YAxis
-          tick={{ fontSize: 10, fill: "#71717a" }}
-          axisLine={{ stroke: "#d4d4d8" }}
+          tick={axisTick}
+          axisLine={axisLine}
           tickLine={false}
           tickFormatter={(v) => currency0.format(Number(v))}
           width={58}
@@ -226,12 +207,12 @@ export function CumulativeMonthView({
           ]}
         />
         {budget != null && budget > 0 && (
-          <ReferenceLine y={budget} stroke={BUDGET_COLOR} strokeWidth={2} />
+          <ReferenceLine y={budget} stroke={CHART.budget} strokeWidth={2} />
         )}
         <Line
           type="monotone"
           dataKey="average"
-          stroke={AVERAGE_COLOR}
+          stroke={CHART.average}
           strokeWidth={2.5}
           dot={false}
           connectNulls
@@ -240,7 +221,7 @@ export function CumulativeMonthView({
         <Line
           type="monotone"
           dataKey="thisMonth"
-          stroke={SPEND_COLOR}
+          stroke={CHART.spend}
           strokeWidth={3}
           dot={false}
           connectNulls={false}
@@ -276,14 +257,14 @@ export function CumulativeSpanView({
         <XAxis
           dataKey="date"
           tickFormatter={dayLabel}
-          tick={{ fontSize: 10, fill: "#71717a" }}
-          axisLine={{ stroke: "#d4d4d8" }}
+          tick={axisTick}
+          axisLine={axisLine}
           tickLine={false}
           minTickGap={40}
         />
         <YAxis
-          tick={{ fontSize: 10, fill: "#71717a" }}
-          axisLine={{ stroke: "#d4d4d8" }}
+          tick={axisTick}
+          axisLine={axisLine}
           tickLine={false}
           tickFormatter={(v) => currency0.format(Number(v))}
           width={58}
@@ -297,12 +278,12 @@ export function CumulativeSpanView({
           ]}
         />
         {budgetTotal != null && budgetTotal > 0 && (
-          <ReferenceLine y={budgetTotal} stroke={BUDGET_COLOR} strokeWidth={2} />
+          <ReferenceLine y={budgetTotal} stroke={CHART.budget} strokeWidth={2} />
         )}
         <Line
           type="monotone"
           dataKey="expected"
-          stroke={AVERAGE_COLOR}
+          stroke={CHART.average}
           strokeWidth={2.5}
           dot={false}
           isAnimationActive={false}
@@ -310,7 +291,7 @@ export function CumulativeSpanView({
         <Line
           type="monotone"
           dataKey="spent"
-          stroke={SPEND_COLOR}
+          stroke={CHART.spend}
           strokeWidth={3}
           dot={false}
           isAnimationActive={false}
@@ -344,14 +325,14 @@ export function HistoryView({
       <BarChart data={data} margin={{ top: 20, right: 16, bottom: 4, left: 4 }}>
         <XAxis
           dataKey="label"
-          tick={{ fontSize: 10, fill: "#71717a" }}
-          axisLine={{ stroke: "#d4d4d8" }}
+          tick={axisTick}
+          axisLine={axisLine}
           tickLine={false}
           minTickGap={8}
         />
         <YAxis
-          tick={{ fontSize: 10, fill: "#71717a" }}
-          axisLine={{ stroke: "#d4d4d8" }}
+          tick={axisTick}
+          axisLine={axisLine}
           tickLine={false}
           tickFormatter={(v) => currency0.format(Number(v))}
           width={58}
@@ -362,11 +343,11 @@ export function HistoryView({
           formatter={(value) => [currency.format(Number(value)), "Spent"]}
         />
         {budget != null && budget > 0 && (
-          <ReferenceLine y={budget} stroke={BUDGET_COLOR} strokeDasharray="5 4" strokeWidth={2} />
+          <ReferenceLine y={budget} stroke={CHART.budget} strokeDasharray="5 4" strokeWidth={2} />
         )}
         <Bar dataKey="total" radius={[6, 6, 0, 0]} isAnimationActive={false}>
           {data.map((d) => (
-            <Cell key={d.month} fill={d.month === currentMonth ? SPEND_COLOR : AVERAGE_COLOR} />
+            <Cell key={d.month} fill={d.month === currentMonth ? CHART.spend : CHART.average} />
           ))}
         </Bar>
       </BarChart>
@@ -397,7 +378,7 @@ export function MerchantsView({ txns }: { txns: CategoryTxn[] }) {
           <div className="h-3.5 w-full rounded-full bg-zinc-100">
             <div
               className="h-3.5 rounded-full"
-              style={{ width: `${(m.total / max) * 100}%`, backgroundColor: SPEND_COLOR }}
+              style={{ width: `${(m.total / max) * 100}%`, backgroundColor: CHART.spend }}
             />
           </div>
         </div>
@@ -418,14 +399,14 @@ export function DailyView({ txns, dates }: { txns: CategoryTxn[]; dates: string[
         <XAxis
           dataKey="date"
           tickFormatter={dayLabel}
-          tick={{ fontSize: 10, fill: "#71717a" }}
-          axisLine={{ stroke: "#d4d4d8" }}
+          tick={axisTick}
+          axisLine={axisLine}
           tickLine={false}
           minTickGap={40}
         />
         <YAxis
-          tick={{ fontSize: 10, fill: "#71717a" }}
-          axisLine={{ stroke: "#d4d4d8" }}
+          tick={axisTick}
+          axisLine={axisLine}
           tickLine={false}
           tickFormatter={(v) => currency0.format(Number(v))}
           width={58}
@@ -436,7 +417,7 @@ export function DailyView({ txns, dates }: { txns: CategoryTxn[]; dates: string[
           labelFormatter={(v) => dayLabel(String(v))}
           formatter={(value) => [currency.format(Number(value)), "Spent"]}
         />
-        <Bar dataKey="total" fill={SPEND_COLOR} radius={[4, 4, 0, 0]} isAnimationActive={false} />
+        <Bar dataKey="total" fill={CHART.spend} radius={[4, 4, 0, 0]} isAnimationActive={false} />
       </BarChart>
     </ResponsiveContainer>
   );
@@ -492,16 +473,16 @@ export function ProjectionView({
       <div className="relative h-12 w-full overflow-hidden rounded-xl bg-zinc-100">
         <div
           className="absolute inset-y-0 left-0 rounded-xl"
-          style={{ width: `${(projected / scale) * 100}%`, backgroundColor: AVERAGE_COLOR }}
+          style={{ width: `${(projected / scale) * 100}%`, backgroundColor: CHART.average }}
         />
         <div
           className="absolute inset-y-0 left-0 rounded-xl"
-          style={{ width: `${(spent / scale) * 100}%`, backgroundColor: SPEND_COLOR }}
+          style={{ width: `${(spent / scale) * 100}%`, backgroundColor: CHART.spend }}
         />
         {budget != null && budget > 0 && (
           <div
             className="absolute inset-y-0 w-0.5"
-            style={{ left: `${(budget / scale) * 100}%`, backgroundColor: BUDGET_COLOR }}
+            style={{ left: `${(budget / scale) * 100}%`, backgroundColor: CHART.budget }}
           />
         )}
       </div>

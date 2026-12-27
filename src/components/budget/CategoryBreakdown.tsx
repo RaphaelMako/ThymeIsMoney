@@ -3,15 +3,16 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  GROUP_META,
   isFavourable,
   nodeBudget,
   nodeSpent,
   type BudgetGroupKey,
   type CategoryNode,
 } from "@/lib/categories";
-
-const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+import { currency } from "@/lib/format";
+import { BAD, GOOD, GROUP_META } from "@/lib/theme";
+import { buttonClass } from "../ui/Button";
+import DataTable, { type Column } from "../ui/DataTable";
 
 export default function CategoryBreakdown({
   nodes,
@@ -32,7 +33,7 @@ export default function CategoryBreakdown({
             group={g.key}
             label={g.label}
             nodes={nodes.filter((n) => n.group === g.key)}
-            allocation={allocations[g.key as "NEEDS" | "WANTS" | "SAVINGS"]}
+            allocation={allocations[g.key]}
           />
         ))}
         {unplaced.length > 0 && (
@@ -42,6 +43,9 @@ export default function CategoryBreakdown({
     </section>
   );
 }
+
+/** One row per visible node; children only appear once their parent is expanded. */
+type Row = { node: CategoryNode; depth: number };
 
 function GroupTable({
   group,
@@ -73,7 +77,7 @@ function GroupTable({
       return next;
     });
 
-  const rows: { node: CategoryNode; depth: number }[] = [];
+  const rows: Row[] = [];
   const collect = (list: CategoryNode[], depth: number) => {
     for (const n of list) {
       rows.push({ node: n, depth });
@@ -82,6 +86,95 @@ function GroupTable({
   };
   collect(nodes, 0);
 
+  const columns: Column<Row>[] = [
+    {
+      key: "category",
+      header: "Category",
+      width: "32%",
+      cell: ({ node, depth }) => (
+        <div className="flex items-center gap-1.5" style={{ paddingLeft: depth * 20 }}>
+          {node.children.length > 0 ? (
+            <button
+              onClick={() => toggle(node.id)}
+              aria-label={expanded.has(node.id) ? "Collapse" : "Expand"}
+              aria-expanded={expanded.has(node.id)}
+              className="text-xs text-zinc-400 hover:text-zinc-700"
+            >
+              {expanded.has(node.id) ? "▾" : "▸"}
+            </button>
+          ) : (
+            <span className="w-3" />
+          )}
+          <span className="font-bold text-zinc-800">{node.name}</span>
+        </div>
+      ),
+    },
+    {
+      key: "budget",
+      header: "Budget",
+      width: "15%",
+      cell: ({ node }) => {
+        const isParent = node.children.length > 0;
+        return (
+          <span className="text-zinc-700">
+            {currency.format(nodeBudget(node))}
+            {isParent && <span className="ml-1 text-xs text-zinc-400">(sum)</span>}
+            {!isParent && node.carry !== 0 && (
+              <span
+                title={`${currency.format(node.baseBudget)} budget ${
+                  node.carry > 0 ? "plus" : "minus"
+                } ${currency.format(Math.abs(node.carry))} carried from last month`}
+                className={`ml-1 text-xs ${node.carry > 0 ? "text-good-700" : "text-bad-600"}`}
+              >
+                {node.carry > 0 ? "+" : "−"}
+                {currency.format(Math.abs(node.carry))}
+              </span>
+            )}
+          </span>
+        );
+      },
+    },
+    {
+      key: "spent",
+      header: isSavings ? "Amount Saved" : "Amount Spent",
+      width: "16%",
+      cell: ({ node }) => <span className="text-zinc-700">{currency.format(nodeSpent(node))}</span>,
+    },
+    {
+      key: "left",
+      header: "Budget Left",
+      width: "15%",
+      cell: ({ node }) => {
+        const budget = nodeBudget(node);
+        const good = budget > 0 ? isFavourable(group, nodeSpent(node), budget) : true;
+        return (
+          <span className={`font-bold ${good ? "text-zinc-700" : "text-bad-600"}`}>
+            {currency.format(budget - nodeSpent(node))}
+          </span>
+        );
+      },
+    },
+    {
+      key: "pct",
+      header: "Percent Left",
+      width: "14%",
+      align: "right",
+      cell: ({ node }) => {
+        const budget = nodeBudget(node);
+        const left = budget - nodeSpent(node);
+        const pctLeft = budget > 0 ? (left / budget) * 100 : 0;
+        const good = budget > 0 ? isFavourable(group, nodeSpent(node), budget) : true;
+        return (
+          <div className="flex items-center justify-end gap-2">
+            <span className={good ? "text-zinc-600" : "text-bad-600"}>
+              {budget > 0 ? `${pctLeft.toFixed(1)}%` : "—"}
+            </span>
+            <Ring pct={pctLeft} good={good} />
+          </div>
+        );
+      },
+    },
+  ];
 
   return (
     <div>
@@ -106,104 +199,18 @@ function GroupTable({
           </span>
         )}
         <div className="ml-auto flex items-center gap-2">
-          <Link
-              href="/budget/setup?tab=amounts"
-              className="rounded-full bg-thyme-100 px-4 py-1.5 text-xs font-bold text-thyme-800 hover:bg-thyme-200"
-            >
-              edit
-            </Link>
+          <Link href="/budget/setup?tab=amounts" className={buttonClass("quiet")}>
+            edit
+          </Link>
         </div>
       </div>
 
-      <div className="overflow-x-auto">
-        <table className="w-full table-fixed text-sm">
-          <colgroup>
-            <col className="w-[32%]" />
-            <col className="w-[15%]" />
-            <col className="w-[16%]" />
-            <col className="w-[15%]" />
-            <col className="w-[14%]" />
-                  </colgroup>
-          <thead>
-            <tr className="border-b border-zinc-200 text-left text-xs text-zinc-500">
-              <th className="py-2 pr-3 font-medium">Category</th>
-              <th className="py-2 pr-3 font-medium">Budget</th>
-              <th className="py-2 pr-3 font-medium">{isSavings ? "Amount Saved" : "Amount Spent"}</th>
-              <th className="py-2 pr-3 font-medium">Budget Left</th>
-              <th className="py-2 pr-3 text-right font-medium">Percent Left</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 && (
-              <tr>
-                <td colSpan={5} className="py-4 text-sm text-zinc-400">
-                  No categories in {label} yet.
-                </td>
-              </tr>
-            )}
-            {rows.map(({ node, depth }) => {
-              const budget = nodeBudget(node);
-              const spentHere = nodeSpent(node);
-              const left = budget - spentHere;
-              const pctLeft = budget > 0 ? (left / budget) * 100 : 0;
-              const good = budget > 0 ? isFavourable(group, spentHere, budget) : true;
-              const isParent = node.children.length > 0;
-
-              return (
-                <tr key={node.id} className="border-b border-zinc-100 last:border-0">
-                  <td className="py-2 pr-3" style={{ paddingLeft: depth * 20 }}>
-                    <div className="flex items-center gap-1.5">
-                      {isParent ? (
-                        <button
-                          onClick={() => toggle(node.id)}
-                          aria-label={expanded.has(node.id) ? "Collapse" : "Expand"}
-                          className="text-xs text-zinc-400 hover:text-zinc-700"
-                        >
-                          {expanded.has(node.id) ? "▾" : "▸"}
-                        </button>
-                      ) : (
-                        <span className="w-3" />
-                      )}
-                      <span className="font-bold text-zinc-800">{node.name}</span>
-                    </div>
-                  </td>
-                  <td className="py-2 pr-3 text-zinc-700">
-                    <>
-                        {currency.format(budget)}
-                        {isParent && <span className="ml-1 text-xs text-zinc-400">(sum)</span>}
-                        {!isParent && node.carry !== 0 && (
-                          <span
-                            title={`${currency.format(node.baseBudget)} budget ${
-                              node.carry > 0 ? "plus" : "minus"
-                            } ${currency.format(Math.abs(node.carry))} carried from last month`}
-                            className={`ml-1 text-xs ${
-                              node.carry > 0 ? "text-good-700" : "text-bad-600"
-                            }`}
-                          >
-                            {node.carry > 0 ? "+" : "−"}
-                            {currency.format(Math.abs(node.carry))}
-                          </span>
-                        )}
-                      </>
-                  </td>
-                  <td className="py-2 pr-3 text-zinc-700">{currency.format(spentHere)}</td>
-                  <td className={`py-2 pr-3 font-bold ${good ? "text-zinc-700" : "text-bad-600"}`}>
-                    {currency.format(left)}
-                  </td>
-                  <td className="py-2 pr-3">
-                    <div className="flex items-center justify-end gap-2">
-                      <span className={good ? "text-zinc-600" : "text-bad-600"}>
-                        {budget > 0 ? `${pctLeft.toFixed(1)}%` : "—"}
-                      </span>
-                      <Ring pct={pctLeft} good={good} />
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <DataTable
+        columns={columns}
+        rows={rows}
+        rowKey={({ node }) => node.id}
+        empty={`No categories in ${label} yet.`}
+      />
     </div>
   );
 }
@@ -223,7 +230,7 @@ function Ring({ pct, good }: { pct: number; good: boolean }) {
         cy="10"
         r={radius}
         fill="none"
-        stroke={good ? "#5c7f46" : "#a8565c"}
+        stroke={good ? GOOD : BAD}
         strokeWidth="3"
         strokeDasharray={`${(over ? 100 : clamped) * 0.01 * circumference} ${circumference}`}
         strokeLinecap="round"

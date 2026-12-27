@@ -2,7 +2,7 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 import { Cell, Pie, PieChart, ResponsiveContainer } from "recharts";
-import { GROUP_META } from "@/lib/categories";
+import { GROUP_META } from "@/lib/theme";
 import type { Split } from "./SplitSlider";
 
 const STORAGE_KEY = "thyme.hideBudgetTypeSummary";

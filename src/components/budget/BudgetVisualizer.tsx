@@ -10,20 +10,10 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { monthLabelShort } from "@/lib/categoryDetail";
-import { GROUP_META, type BudgetGroupKey } from "@/lib/categories";
+import { monthLabelShort } from "@/lib/format";
+import type { BudgetGroupKey } from "@/lib/categories";
+import { CHART, GROUP_META, SERIES_PALETTE } from "@/lib/theme";
 import { buildInsights, type FlatCategory } from "@/lib/budgetInsights";
-
-const LINE_COLORS = [
-  "#85C3CE",
-  "#5c7f46",
-  "#a06fa8",
-  "#396E77",
-  "#c08a3e",
-  "#7c3f4e",
-  "#4f8f8a",
-  "#8f6b4f",
-];
 
 type RangeKey = "6m" | "ytd" | "1y" | "all";
 const RANGES: { key: RangeKey; label: string }[] = [
@@ -200,13 +190,13 @@ export default function BudgetVisualizer({
               />
               <ReferenceLine y={50} stroke="#d4d4d8" strokeDasharray="4 4" strokeWidth={1.5} />
               <ReferenceLine y={150} stroke="#d4d4d8" strokeDasharray="4 4" strokeWidth={1.5} />
-              <ReferenceLine y={100} stroke="#1B4C54" strokeWidth={2} />
+              <ReferenceLine y={100} stroke={CHART.budget} strokeWidth={2} />
               {active.map((c, i) => (
                 <Line
                   key={c.id}
                   type="monotone"
                   dataKey={c.id}
-                  stroke={LINE_COLORS[i % LINE_COLORS.length]}
+                  stroke={SERIES_PALETTE[i % SERIES_PALETTE.length]}
                   strokeWidth={2.5}
                   dot={false}
                   isAnimationActive={false}
@@ -219,14 +209,14 @@ export default function BudgetVisualizer({
 
         <div className="flex w-40 shrink-0 flex-col justify-center gap-2">
           <span className="flex items-center gap-2 text-xs font-bold text-zinc-700">
-            <span className="h-0.5 w-4 shrink-0 rounded" style={{ backgroundColor: "#1B4C54" }} />
+            <span className="h-0.5 w-4 shrink-0 rounded" style={{ backgroundColor: CHART.budget }} />
             Budget (100%)
           </span>
           {active.map((c, i) => (
             <span key={c.id} className="flex items-center gap-2 text-xs text-zinc-600">
               <span
                 className="h-0.5 w-4 shrink-0 rounded"
-                style={{ backgroundColor: LINE_COLORS[i % LINE_COLORS.length] }}
+                style={{ backgroundColor: SERIES_PALETTE[i % SERIES_PALETTE.length] }}
               />
               <span className="truncate">{c.name}</span>
             </span>

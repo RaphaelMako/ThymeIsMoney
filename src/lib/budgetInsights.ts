@@ -1,4 +1,5 @@
 import { nodeBudget, round2, type BudgetGroupKey, type CategoryNode } from "./categories";
+import { currency } from "./format";
 
 export type FlatCategory = {
   id: string;
@@ -43,8 +44,6 @@ export function flattenForAnalysis(
 }
 
 export type Insight = { id: string; tone: "over" | "under" | "on-track" | "neutral"; text: string };
-
-const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
 /**
  * Rule-based observations about the last few months. Deliberately not

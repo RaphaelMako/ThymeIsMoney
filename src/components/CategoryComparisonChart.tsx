@@ -2,7 +2,10 @@
 
 import { useMemo, useState } from "react";
 import type { CategoryRow } from "@/lib/insights";
+import { currency0 } from "@/lib/format";
+import { CHART } from "@/lib/theme";
 import { useCategoryModal } from "./CategoryModal";
+import { SegmentedControl } from "./ui/Toggle";
 
 export type ComparisonRow = CategoryRow & { monthlyBudget?: number };
 
@@ -11,9 +14,9 @@ type SortKey = "budgetUsage" | SeriesKey;
 type Ticker = "nominal" | "percent";
 
 const SERIES: { key: SeriesKey; label: string; color: string }[] = [
-  { key: "thisMonth", label: "This Month", color: "#85C3CE" },
-  { key: "monthlyAverage", label: "Monthly Average", color: "#396E77" },
-  { key: "monthlyBudget", label: "Monthly Budget", color: "#1B4C54" },
+  { key: "thisMonth", label: "This Month", color: CHART.spend },
+  { key: "monthlyAverage", label: "Monthly Average", color: CHART.average },
+  { key: "monthlyBudget", label: "Monthly Budget", color: CHART.budget },
 ];
 
 const SORTS: { key: SortKey; label: string }[] = [
@@ -47,12 +50,6 @@ const COLUMN_GAP = 12;
 const CHART_HEIGHT_PX = 288;
 
 const SLIDE = "transform 420ms cubic-bezier(0.22, 0.61, 0.36, 1), height 420ms cubic-bezier(0.22, 0.61, 0.36, 1)";
-
-const currency = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  maximumFractionDigits: 0,
-});
 
 export default function CategoryComparisonChart({ rows }: { rows: ComparisonRow[] }) {
   const [sortKey, setSortKey] = useState<SortKey>("budgetUsage");
@@ -148,7 +145,7 @@ export default function CategoryComparisonChart({ rows }: { rows: ComparisonRow[
 
   const format = (value: number | undefined, budget: number | undefined) => {
     if (value == null || value === 0) return "—";
-    if (mode === "nominal") return currency.format(value);
+    if (mode === "nominal") return currency0.format(value);
     if (!budget) return "—";
     return `${Math.round((value / budget) * 100)}%`;
   };
@@ -186,27 +183,21 @@ export default function CategoryComparisonChart({ rows }: { rows: ComparisonRow[
             </select>
           </label>
 
-          <div className="flex items-center rounded-full bg-zinc-100 p-0.5">
-            {(["nominal", "percent"] as const).map((t) => (
-              <button
-                key={t}
-                onClick={() => setTicker(t)}
-                disabled={t === "percent" && !hasAnyBudget}
-                title={
-                  t === "nominal"
-                    ? "Size bars by dollar amount"
-                    : hasAnyBudget
-                      ? "Size bars by percent of budget"
-                      : "Set up a budget to compare by percent"
-                }
-                className={`rounded-full px-3 py-1 text-xs font-bold transition-colors disabled:opacity-40 ${
-                  mode === t ? "bg-thyme-800 text-white" : "text-zinc-500 hover:text-zinc-800"
-                }`}
-              >
-                {t === "nominal" ? "$" : "%"}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            value={mode}
+            onChange={setTicker}
+            options={[
+              { key: "nominal", label: "$", title: "Size bars by dollar amount" },
+              {
+                key: "percent",
+                label: "%",
+                disabled: !hasAnyBudget,
+                title: hasAnyBudget
+                  ? "Size bars by percent of budget"
+                  : "Set up a budget to compare by percent",
+              },
+            ]}
+          />
         </div>
       </div>
 

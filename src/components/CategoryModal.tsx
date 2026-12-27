@@ -1,14 +1,6 @@
 "use client";
 
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import {
   LIST_RANGES,
   datesInSpan,
@@ -21,8 +13,6 @@ import {
   type ListRange,
 } from "@/lib/categoryDetail";
 import {
-  AVERAGE_COLOR,
-  BUDGET_COLOR,
   BarsView,
   CumulativeMonthView,
   CumulativeSpanView,
@@ -31,8 +21,12 @@ import {
   ICONS,
   MerchantsView,
   ProjectionView,
-  SPEND_COLOR,
 } from "./CategoryViews";
+import { currency, shortDate } from "@/lib/format";
+import { CHART } from "@/lib/theme";
+import ToggleGroup from "./ui/Toggle";
+import DataTable from "./ui/DataTable";
+import ModalShell from "./ui/ModalShell";
 
 type Target = { category: string; label: string };
 type Ctx = { open: (category: string, label: string) => void };
@@ -53,13 +47,6 @@ const VIEWS = [
   { key: "projection", label: "Month-end projection" },
 ] as const;
 type ViewKey = (typeof VIEWS)[number]["key"];
-
-const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
-
-const shortDate = (iso: string) => {
-  const [y, m, d] = iso.split("-");
-  return `${d}/${m}/${y}`;
-};
 
 export default function CategoryModalProvider({
   transactions,
@@ -109,22 +96,7 @@ function CategoryModal({
 }) {
   const [view, setView] = useState<ViewKey>("bars");
   const [range, setRange] = useState<ListRange>("month");
-  const panelRef = useRef<HTMLDivElement>(null);
   const currentMonth = todayIso.slice(0, 7);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    panelRef.current?.focus();
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = previous;
-    };
-  }, [onClose]);
 
   const categoryTxns = useMemo(
     () =>
@@ -170,52 +142,36 @@ function CategoryModal({
   const hasBudget = budget != null && budget > 0;
   const colorKey: { label: string; color: string }[] = {
     bars: [
-      { label: months > 1 ? "Actual spend" : "Monthly spend", color: SPEND_COLOR },
-      { label: months > 1 ? "Expected" : "Monthly average", color: AVERAGE_COLOR },
-      ...(hasBudget ? [{ label: "Budget", color: BUDGET_COLOR }] : []),
+      { label: months > 1 ? "Actual spend" : "Monthly spend", color: CHART.spend },
+      { label: months > 1 ? "Expected" : "Monthly average", color: CHART.average },
+      ...(hasBudget ? [{ label: "Budget", color: CHART.budget }] : []),
     ],
     cumulative: [
-      { label: "Spent", color: SPEND_COLOR },
-      { label: months > 1 ? "Expected pace" : "Average month", color: AVERAGE_COLOR },
-      ...(hasBudget ? [{ label: "Budget", color: BUDGET_COLOR }] : []),
+      { label: "Spent", color: CHART.spend },
+      { label: months > 1 ? "Expected pace" : "Average month", color: CHART.average },
+      ...(hasBudget ? [{ label: "Budget", color: CHART.budget }] : []),
     ],
     history: [
-      { label: "This month", color: SPEND_COLOR },
-      { label: "Earlier months", color: AVERAGE_COLOR },
-      ...(hasBudget ? [{ label: "Monthly budget", color: BUDGET_COLOR }] : []),
+      { label: "This month", color: CHART.spend },
+      { label: "Earlier months", color: CHART.average },
+      ...(hasBudget ? [{ label: "Monthly budget", color: CHART.budget }] : []),
     ],
-    merchants: [{ label: "Total spent", color: SPEND_COLOR }],
-    daily: [{ label: "Spent that day", color: SPEND_COLOR }],
+    merchants: [{ label: "Total spent", color: CHART.spend }],
+    daily: [{ label: "Spent that day", color: CHART.spend }],
     projection: [
-      { label: "Spent so far", color: SPEND_COLOR },
-      { label: "Projected", color: AVERAGE_COLOR },
-      ...(hasBudget ? [{ label: "Budget", color: BUDGET_COLOR }] : []),
+      { label: "Spent so far", color: CHART.spend },
+      { label: "Projected", color: CHART.average },
+      ...(hasBudget ? [{ label: "Budget", color: CHART.budget }] : []),
     ],
   }[view];
 
   return (
-    <div
-      onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+    <ModalShell
+      label={`${target.label} spending detail`}
+      onClose={onClose}
+      panelClassName="flex max-h-[95vh] max-w-[96rem] flex-col"
     >
-      <div
-        ref={panelRef}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-label={`${target.label} spending detail`}
-        onClick={(e) => e.stopPropagation()}
-        className="relative flex max-h-[95vh] w-full max-w-[96rem] flex-col overflow-hidden rounded-3xl bg-white shadow-2xl outline-none"
-      >
-        <button
-          onClick={onClose}
-          aria-label="Close"
-          className="absolute right-5 top-5 z-10 flex h-9 w-9 items-center justify-center rounded-full text-2xl text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
-        >
-          ×
-        </button>
-
-        <div className="grid gap-10 overflow-y-auto p-10 md:grid-cols-[1fr_24rem]">
+      <div className="grid gap-10 overflow-y-auto p-10 md:grid-cols-[1fr_24rem]">
           <div className="flex min-w-0 flex-col">
             <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1">
               {colorKey.map((k) => (
@@ -296,21 +252,13 @@ function CategoryModal({
               {target.label}
             </h2>
 
-            <div className="mt-5 flex flex-wrap justify-end gap-1.5">
-              {LIST_RANGES.map((r) => (
-                <button
-                  key={r.key}
-                  onClick={() => setRange(r.key)}
-                  className={`rounded-full px-3 py-1 text-xs font-bold transition-colors ${
-                    range === r.key
-                      ? "bg-thyme-800 text-white"
-                      : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200"
-                  }`}
-                >
-                  {r.label}
-                </button>
-              ))}
-            </div>
+            <ToggleGroup
+              options={LIST_RANGES}
+              value={range}
+              onChange={setRange}
+              size="xs"
+              className="mt-5 justify-end"
+            />
 
             <p className="mt-3 text-right text-xs text-zinc-500">
               {rangeTxns.length} {rangeTxns.length === 1 ? "transaction" : "transactions"} ·{" "}
@@ -318,38 +266,41 @@ function CategoryModal({
             </p>
 
             <div className="mt-2 max-h-[34rem] overflow-y-auto">
-              {rangeTxns.length === 0 ? (
-                <p className="py-6 text-sm text-zinc-400">No transactions in this range.</p>
-              ) : (
-                <table className="w-full text-sm">
-                  <thead className="sticky top-0 bg-white">
-                    <tr className="border-b border-zinc-200 text-left text-xs text-zinc-500">
-                      <th className="py-2 pr-2 font-medium">Name</th>
-                      <th className="py-2 pr-2 font-medium">Date</th>
-                      <th className="py-2 text-right font-medium">Cost</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rangeTxns.map((t) => (
-                      <tr key={t.id} className="border-b border-zinc-100 last:border-0">
-                        <td className="max-w-40 truncate py-2 pr-2 font-bold text-zinc-800">
-                          {t.name}
-                        </td>
-                        <td className="whitespace-nowrap py-2 pr-2 text-zinc-500">
-                          {shortDate(t.date)}
-                        </td>
-                        <td className="whitespace-nowrap py-2 text-right text-zinc-700">
-                          {currency.format(t.amount)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
+              <DataTable
+                rows={rangeTxns}
+                rowKey={(t) => t.id}
+                empty="No transactions in this range."
+                stickyHeader
+                columns={[
+                  {
+                    key: "name",
+                    header: "Name",
+                    cell: (t) => (
+                      <div className="max-w-40 truncate font-bold text-zinc-800">{t.name}</div>
+                    ),
+                  },
+                  {
+                    key: "date",
+                    header: "Date",
+                    cell: (t) => (
+                      <span className="whitespace-nowrap text-zinc-500">{shortDate(t.date)}</span>
+                    ),
+                  },
+                  {
+                    key: "cost",
+                    header: "Cost",
+                    align: "right",
+                    cell: (t) => (
+                      <span className="whitespace-nowrap text-zinc-700">
+                        {currency.format(t.amount)}
+                      </span>
+                    ),
+                  },
+                ]}
+              />
             </div>
           </div>
         </div>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

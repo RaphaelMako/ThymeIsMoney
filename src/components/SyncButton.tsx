@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Button from "./ui/Button";
 
 export default function SyncButton() {
   const router = useRouter();
@@ -18,12 +19,8 @@ export default function SyncButton() {
   }
 
   return (
-    <button
-      onClick={handleSync}
-      disabled={busy}
-      className="rounded-lg border border-thyme-800 px-4 py-2 text-sm font-medium text-thyme-800 hover:bg-thyme-50 disabled:opacity-50"
-    >
-      {busy ? "Syncing…" : "Sync transactions"}
-    </button>
+    <Button variant="outline" size="md" onClick={handleSync} busy={busy} busyLabel="Syncing…">
+      Sync transactions
+    </Button>
   );
 }

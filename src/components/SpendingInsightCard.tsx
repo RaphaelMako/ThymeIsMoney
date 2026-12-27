@@ -2,8 +2,7 @@
 
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
 import type { WeeklyComparison } from "@/lib/insights";
-
-const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+import { currency } from "@/lib/format";
 
 export default function SpendingInsightCard({ comparison }: { comparison: WeeklyComparison }) {
   const { points, diff } = comparison;

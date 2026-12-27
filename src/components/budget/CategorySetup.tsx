@@ -3,8 +3,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { GROUP_META, OTHER_META, type BudgetGroupKey } from "@/lib/categories";
+import type { BudgetGroupKey } from "@/lib/categories";
+import { currency } from "@/lib/format";
+import { GROUP_META, OTHER_META } from "@/lib/theme";
 import SplitSlider, { type Split } from "./SplitSlider";
+import Button from "../ui/Button";
+import ToggleGroup, { SegmentedControl } from "../ui/Toggle";
+import DataTable, { type Column } from "../ui/DataTable";
 
 export type SetupCategory = {
   id: string;
@@ -34,8 +39,8 @@ const WINDFALL_TARGETS = [
   { key: "WANTS", label: "Wants" },
   { key: "CATEGORY", label: "A specific category" },
 ] as const;
+type WindfallKey = (typeof WINDFALL_TARGETS)[number]["key"];
 
-const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 const COLUMNS = [...GROUP_META, OTHER_META];
 
 export default function CategorySetup({
@@ -65,7 +70,7 @@ export default function CategorySetup({
   const [split, setSplit] = useState<Split>(initialSplit);
   const [showAmounts, setShowAmounts] = useState(false);
   const [incomeDraft, setIncomeDraft] = useState(String(Math.round(income)));
-  const [target, setTarget] = useState<string>(windfallTarget);
+  const [target, setTarget] = useState<WindfallKey>(windfallTarget as WindfallKey);
   const [windfallCategory, setWindfallCategory] = useState(windfallCategoryId ?? "");
   const [dragId, setDragId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
@@ -73,7 +78,7 @@ export default function CategorySetup({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-  const focusRef = useRef<HTMLTableRowElement>(null);
+  const focusRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (focusCategoryId && tab === "amounts") {
@@ -296,14 +301,153 @@ export default function CategorySetup({
   };
 
   // Rows in tree order, so children sit under their parent
-  const amountRows: { c: SetupCategory; depth: number }[] = [];
+  type AmountRow = { c: SetupCategory; depth: number };
+  const amountRows: AmountRow[] = [];
   const collect = (list: SetupCategory[], depth: number) => {
     for (const c of list) {
       amountRows.push({ c, depth });
       collect(childrenOf.get(c.id) ?? [], depth + 1);
     }
   };
-  for (const col of COLUMNS) collect(topLevel(col.key as BudgetGroupKey), 0);
+  for (const col of COLUMNS) collect(topLevel(col.key), 0);
+
+  // A parent's budget is the sum of its children, so it has nothing to edit
+  const hasChildren = (id: string) => (childrenOf.get(id) ?? []).length > 0;
+
+  const amountColumns: Column<AmountRow>[] = [
+    {
+      key: "category",
+      header: "Category",
+      width: "26%",
+      cell: ({ c, depth }) => (
+        <div
+          ref={c.id === focusCategoryId ? focusRef : undefined}
+          style={{ paddingLeft: depth * 18 }}
+        >
+          <span className="font-bold text-zinc-800">{c.name}</span>
+        </div>
+      ),
+    },
+    {
+      key: "group",
+      header: "Group",
+      width: "12%",
+      cell: ({ c }) => (
+        <select
+          value={c.group}
+          onChange={(e) => moveToGroup(c.id, e.target.value as BudgetGroupKey)}
+          aria-label={`Group for ${c.name}`}
+          className="w-full rounded-lg border border-zinc-300 px-1 py-1 text-xs text-black"
+        >
+          {COLUMNS.map((col) => (
+            <option key={col.key} value={col.key}>
+              {col.label}
+            </option>
+          ))}
+        </select>
+      ),
+    },
+    {
+      key: "limit",
+      header: "Monthly budget",
+      width: "16%",
+      cell: ({ c }) =>
+        hasChildren(c.id) ? (
+          <span className="text-xs text-zinc-400">sum of children</span>
+        ) : (
+          <div className="relative">
+            <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-zinc-400">
+              $
+            </span>
+            <input
+              type="number"
+              min={0}
+              step="0.01"
+              value={c.monthlyLimit || ""}
+              onChange={(e) => patch(c.id, { monthlyLimit: Number(e.target.value) || 0 })}
+              aria-label={`Monthly budget for ${c.name}`}
+              className="w-full rounded-lg border border-zinc-300 py-1 pl-5 pr-2 text-xs text-black"
+            />
+          </div>
+        ),
+    },
+    {
+      key: "rollover",
+      header: "Roll over",
+      width: "10%",
+      cell: ({ c }) =>
+        !hasChildren(c.id) && (
+          <input
+            type="checkbox"
+            checked={c.rolloverEnabled}
+            onChange={(e) => patch(c.id, { rolloverEnabled: e.target.checked })}
+            aria-label={`Roll over unspent ${c.name} budget`}
+            title="Carry a surplus or overspend into next month"
+          />
+        ),
+    },
+    {
+      key: "cap",
+      header: "Cap",
+      width: "12%",
+      cell: ({ c }) =>
+        c.rolloverEnabled &&
+        !hasChildren(c.id) && (
+          <input
+            type="number"
+            min={0}
+            placeholder="none"
+            value={c.rolloverCap ?? ""}
+            onChange={(e) =>
+              patch(c.id, { rolloverCap: e.target.value === "" ? null : Number(e.target.value) })
+            }
+            aria-label={`Largest ${c.name} balance that can carry`}
+            title="Largest balance that can be carried, in either direction"
+            className="w-full rounded-lg border border-zinc-300 px-2 py-1 text-xs text-black"
+          />
+        ),
+    },
+    {
+      key: "expire",
+      header: "Expire after",
+      width: "12%",
+      cell: ({ c }) =>
+        c.rolloverEnabled &&
+        !hasChildren(c.id) && (
+          <input
+            type="number"
+            min={1}
+            placeholder="never"
+            value={c.rolloverResetMonths ?? ""}
+            onChange={(e) =>
+              patch(c.id, {
+                rolloverResetMonths: e.target.value === "" ? null : Number(e.target.value),
+              })
+            }
+            aria-label={`Wipe an untouched ${c.name} balance after this many months`}
+            title="Wipe an untouched balance after this many idle months"
+            className="w-full rounded-lg border border-zinc-300 px-2 py-1 text-xs text-black"
+          />
+        ),
+    },
+    {
+      key: "reset",
+      header: "",
+      width: "12%",
+      align: "right",
+      cell: ({ c }) =>
+        c.rolloverEnabled &&
+        !hasChildren(c.id) && (
+          <button
+            onClick={() => resetRollover(c.id)}
+            disabled={busy}
+            className="text-xs font-bold text-thyme-700 hover:underline disabled:opacity-50"
+          >
+            reset carry
+          </button>
+        ),
+    },
+  ];
 
   return (
     <div className="flex flex-1 flex-col bg-zinc-50">
@@ -338,47 +482,34 @@ export default function CategorySetup({
               ))}
             </select>
           </label>
-          <button onClick={renameProfile} disabled={busy} className={pill}>
+          <Button onClick={renameProfile} disabled={busy}>
             Rename
-          </button>
-          <button onClick={() => createProfile(false)} disabled={busy} className={pill}>
+          </Button>
+          <Button onClick={() => createProfile(false)} disabled={busy}>
             New blank profile
-          </button>
-          <button onClick={() => createProfile(true)} disabled={busy} className={pill}>
+          </Button>
+          <Button onClick={() => createProfile(true)} disabled={busy}>
             Duplicate “{activeProfileName}”
-          </button>
+          </Button>
 
           <div className="ml-auto flex items-center gap-2">
             {saved && <span className="text-xs font-bold text-good-700">Saved</span>}
-            <button
-              onClick={() => save(null)}
-              disabled={busy}
-              className="rounded-full bg-zinc-100 px-4 py-1.5 text-xs font-bold text-zinc-700 hover:bg-zinc-200"
-            >
+            <Button onClick={() => save(null)} disabled={busy}>
               Save
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="primary"
               onClick={() => save("/budget")}
-              disabled={busy}
-              className="rounded-full bg-thyme-800 px-5 py-1.5 text-xs font-bold text-white hover:bg-thyme-700 disabled:opacity-50"
+              busy={busy}
+              busyLabel="Saving…"
             >
-              {busy ? "Saving…" : "Save and continue"}
-            </button>
+              Save and continue
+            </Button>
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2 border-b border-zinc-200 pb-3">
-          {TABS.map((t) => (
-            <button
-              key={t.key}
-              onClick={() => setTab(t.key)}
-              className={`rounded-full px-5 py-2 text-sm font-bold transition-colors ${
-                tab === t.key ? "bg-thyme-800 text-white" : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200"
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
+        <div className="border-b border-zinc-200 pb-3">
+          <ToggleGroup options={TABS} value={tab} onChange={setTab} size="md" />
         </div>
 
         {error && <p className="text-sm text-bad-600">{error}</p>}
@@ -393,13 +524,13 @@ export default function CategorySetup({
         {tab === "categories" && (
           <>
             <div className="flex flex-wrap items-center gap-2">
-              <button
+              <Button
+                variant="quiet"
                 onClick={suggestPlacements}
                 disabled={busy || unplacedCount === 0}
-                className="rounded-full bg-thyme-100 px-4 py-1.5 text-xs font-bold text-thyme-800 hover:bg-thyme-200 disabled:opacity-40"
               >
                 Suggest placements
-              </button>
+              </Button>
               <input
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
@@ -407,13 +538,9 @@ export default function CategorySetup({
                 placeholder="New category name"
                 className="w-56 rounded-lg border border-zinc-300 px-3 py-1.5 text-sm text-black placeholder-zinc-400"
               />
-              <button
-                onClick={addCategory}
-                disabled={busy || !newName.trim()}
-                className="rounded-lg bg-thyme-800 px-4 py-1.5 text-sm font-bold text-white disabled:opacity-50"
-              >
+              <Button variant="primary" onClick={addCategory} disabled={busy || !newName.trim()}>
                 Add category
-              </button>
+              </Button>
             </div>
 
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
@@ -471,143 +598,17 @@ export default function CategorySetup({
         )}
 
         {tab === "amounts" && (
-          <div className="overflow-x-auto">
-            <table className="w-full table-fixed text-sm">
-              <colgroup>
-                <col className="w-[26%]" />
-                <col className="w-[12%]" />
-                <col className="w-[16%]" />
-                <col className="w-[10%]" />
-                <col className="w-[12%]" />
-                <col className="w-[12%]" />
-                <col className="w-[12%]" />
-              </colgroup>
-              <thead>
-                <tr className="border-b border-zinc-200 text-left text-xs text-zinc-500">
-                  <th className="py-2 pr-3 font-medium">Category</th>
-                  <th className="py-2 pr-3 font-medium">Group</th>
-                  <th className="py-2 pr-3 font-medium">Monthly budget</th>
-                  <th className="py-2 pr-3 font-medium">Roll over</th>
-                  <th className="py-2 pr-3 font-medium">Cap</th>
-                  <th className="py-2 pr-3 font-medium">Expire after</th>
-                  <th className="py-2 font-medium" />
-                </tr>
-              </thead>
-              <tbody>
-                {amountRows.map(({ c, depth }) => {
-                  const hasChildren = (childrenOf.get(c.id) ?? []).length > 0;
-                  return (
-                    <tr
-                      key={c.id}
-                      ref={c.id === focusCategoryId ? focusRef : undefined}
-                      className={`border-b border-zinc-100 last:border-0 ${
-                        c.id === focusCategoryId ? "bg-thyme-50" : ""
-                      }`}
-                    >
-                      <td className="py-2 pr-3" style={{ paddingLeft: depth * 18 }}>
-                        <span className="font-bold text-zinc-800">{c.name}</span>
-                      </td>
-                      <td className="py-2 pr-3">
-                        <select
-                          value={c.group}
-                          onChange={(e) =>
-                            moveToGroup(c.id, e.target.value as BudgetGroupKey)
-                          }
-                          className="w-full rounded-lg border border-zinc-300 px-1 py-1 text-xs text-black"
-                        >
-                          {COLUMNS.map((col) => (
-                            <option key={col.key} value={col.key}>
-                              {col.label}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                      <td className="py-2 pr-3">
-                        {hasChildren ? (
-                          <span className="text-xs text-zinc-400">sum of children</span>
-                        ) : (
-                          <div className="relative">
-                            <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-zinc-400">
-                              $
-                            </span>
-                            <input
-                              type="number"
-                              min={0}
-                              step="0.01"
-                              value={c.monthlyLimit || ""}
-                              onChange={(e) =>
-                                patch(c.id, { monthlyLimit: Number(e.target.value) || 0 })
-                              }
-                              className="w-full rounded-lg border border-zinc-300 py-1 pl-5 pr-2 text-xs text-black"
-                            />
-                          </div>
-                        )}
-                      </td>
-                      <td className="py-2 pr-3">
-                        {!hasChildren && (
-                          <input
-                            type="checkbox"
-                            checked={c.rolloverEnabled}
-                            onChange={(e) => patch(c.id, { rolloverEnabled: e.target.checked })}
-                            title="Carry a surplus or overspend into next month"
-                          />
-                        )}
-                      </td>
-                      <td className="py-2 pr-3">
-                        {c.rolloverEnabled && !hasChildren && (
-                          <input
-                            type="number"
-                            min={0}
-                            placeholder="none"
-                            value={c.rolloverCap ?? ""}
-                            onChange={(e) =>
-                              patch(c.id, {
-                                rolloverCap: e.target.value === "" ? null : Number(e.target.value),
-                              })
-                            }
-                            title="Largest balance that can be carried, in either direction"
-                            className="w-full rounded-lg border border-zinc-300 px-2 py-1 text-xs text-black"
-                          />
-                        )}
-                      </td>
-                      <td className="py-2 pr-3">
-                        {c.rolloverEnabled && !hasChildren && (
-                          <input
-                            type="number"
-                            min={1}
-                            placeholder="never"
-                            value={c.rolloverResetMonths ?? ""}
-                            onChange={(e) =>
-                              patch(c.id, {
-                                rolloverResetMonths:
-                                  e.target.value === "" ? null : Number(e.target.value),
-                              })
-                            }
-                            title="Wipe an untouched balance after this many idle months"
-                            className="w-full rounded-lg border border-zinc-300 px-2 py-1 text-xs text-black"
-                          />
-                        )}
-                      </td>
-                      <td className="py-2 text-right">
-                        {c.rolloverEnabled && !hasChildren && (
-                          <button
-                            onClick={() => resetRollover(c.id)}
-                            disabled={busy}
-                            className="text-xs font-bold text-thyme-700 hover:underline"
-                          >
-                            reset carry
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          <div>
+            <DataTable
+              columns={amountColumns}
+              rows={amountRows}
+              rowKey={({ c }) => c.id}
+              rowClassName={({ c }) => (c.id === focusCategoryId ? "bg-thyme-50" : "")}
+            />
             <div className="mt-4 flex flex-wrap gap-6 text-sm">
               {GROUP_META.map((g) => {
                 const allocated = items
-                  .filter((c) => c.group === g.key && (childrenOf.get(c.id) ?? []).length === 0)
+                  .filter((c) => c.group === g.key && !hasChildren(c.id))
                   .reduce((s, c) => s + c.monthlyLimit, 0);
                 const over = allocated > allocations[g.key];
                 return (
@@ -647,24 +648,15 @@ export default function CategorySetup({
                     />
                   </span>
                 </label>
-                <div className="ml-auto flex items-center rounded-full bg-zinc-100 p-0.5">
-                  {[
-                    { amounts: false, label: "$" },
-                    { amounts: true, label: "%" },
-                  ].map((t) => (
-                    <button
-                      key={t.label}
-                      onClick={() => setShowAmounts(!t.amounts)}
-                      className={`rounded-full px-3 py-1 text-xs font-bold transition-colors ${
-                        showAmounts === !t.amounts
-                          ? "bg-thyme-800 text-white"
-                          : "text-zinc-500 hover:text-zinc-800"
-                      }`}
-                    >
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
+                <SegmentedControl
+                  className="ml-auto"
+                  value={showAmounts ? "amount" : "percent"}
+                  onChange={(v) => setShowAmounts(v === "amount")}
+                  options={[
+                    { key: "amount", label: "$", title: "Show each share as an amount" },
+                    { key: "percent", label: "%", title: "Show each share as a percentage" },
+                  ]}
+                />
               </div>
               <div className="mt-4">
                 <SplitSlider
@@ -695,23 +687,14 @@ export default function CategorySetup({
                 The rule belongs to this profile.
               </p>
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                {WINDFALL_TARGETS.map((t) => (
-                  <button
-                    key={t.key}
-                    onClick={() => {
-                      setTarget(t.key);
-                      if (t.key !== "CATEGORY") patchProfile({ windfallTarget: t.key });
-                    }}
-                    disabled={busy}
-                    className={`rounded-full px-4 py-1.5 text-xs font-bold transition-colors ${
-                      target === t.key
-                        ? "bg-thyme-800 text-white"
-                        : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200"
-                    }`}
-                  >
-                    {t.label}
-                  </button>
-                ))}
+                <ToggleGroup
+                  options={WINDFALL_TARGETS.map((t) => ({ ...t, disabled: busy }))}
+                  value={target}
+                  onChange={(key) => {
+                    setTarget(key);
+                    if (key !== "CATEGORY") patchProfile({ windfallTarget: key });
+                  }}
+                />
                 {target === "CATEGORY" && (
                   <select
                     value={windfallCategory}
@@ -744,9 +727,6 @@ export default function CategorySetup({
     </div>
   );
 }
-
-const pill =
-  "rounded-full bg-zinc-100 px-4 py-1.5 text-xs font-bold text-zinc-700 hover:bg-zinc-200 disabled:opacity-50";
 
 function Chip({
   category,

@@ -1,9 +1,5 @@
-"use client";
-
-import { GOOD, BAD } from "@/lib/categories";
-import { greeting } from "@/lib/greeting";
-
-const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+import { currency } from "@/lib/format";
+import HeroShell from "../HeroShell";
 
 export type HeroPair = {
   label: string;
@@ -17,10 +13,11 @@ export type HeroPair = {
   favourableWhenOver?: boolean;
 };
 
-/**
- * Paired Spent/Budget columns, sized like the dashboard hero and using the
- * same inset headline treatment.
- */
+/** Lighter than GOOD/BAD, which are tuned for white backgrounds, not the hero tint. */
+const NOTE_GOOD = "#a8d5a2";
+const NOTE_BAD = "#e6a5a8";
+
+/** Paired Spent/Budget columns, filling the hero beneath the headline figure. */
 export default function BudgetHero({
   pairs,
   name,
@@ -34,27 +31,13 @@ export default function BudgetHero({
   const max = Math.max(1, ...pairs.flatMap((p) => [p.spent, p.budget]));
 
   return (
-    <section className="flex h-[90vh] min-h-[560px] flex-col bg-thyme-900">
-      <div className="mx-auto w-[85%] pt-14">
-        <h1 className="text-inset text-4xl font-extrabold md:text-5xl">
-          {greeting()} {name}
-        </h1>
-        <p
-          className={`mt-4 text-7xl font-extrabold tracking-tight md:text-8xl ${
-            under ? "text-inset-good" : "text-inset-bad"
-          }`}
-        >
-          {currency.format(Math.abs(totalLeft))}
-        </p>
-        <p
-          className="mt-2 text-base font-bold"
-          style={{ color: under ? "#b7d6ae" : "#e3b0b3" }}
-        >
-          {under ? "Under Budget!" : "Over Budget"}
-        </p>
-      </div>
-
-      <div className="mx-auto flex w-[85%] min-h-0 flex-1 items-end justify-center gap-6 pb-0 pt-8">
+    <HeroShell
+      name={name}
+      figure={currency.format(Math.abs(totalLeft))}
+      caption={under ? "Under Budget!" : "Over Budget"}
+      tone={under ? "good" : "bad"}
+    >
+      <div className="mx-auto flex min-h-0 w-[85%] flex-1 items-end justify-center gap-6 pb-0 pt-8">
         {pairs.map((pair) => {
           const remaining = pair.budget - pair.spent;
           const good = pair.favourableWhenOver ? remaining <= 0 : remaining >= 0;
@@ -66,7 +49,7 @@ export default function BudgetHero({
                 max={max}
                 color={pair.spentColor}
                 note={`${currency.format(Math.abs(remaining))} ${remaining >= 0 ? "left" : "over"}`}
-                noteColor={good ? "#a8d5a2" : "#e6a5a8"}
+                noteColor={good ? NOTE_GOOD : NOTE_BAD}
               />
               <Column
                 caption={`${pair.label} Budget`}
@@ -78,7 +61,7 @@ export default function BudgetHero({
           );
         })}
       </div>
-    </section>
+    </HeroShell>
   );
 }
 
@@ -122,12 +105,3 @@ function Column({
     </div>
   );
 }
-
-export const HERO_COLORS = {
-  groupSpent: "#85C3CE",
-  groupBudget: "#1B4C54",
-  totalSpent: "#8FBF7F",
-  totalBudget: "#1E5B33",
-  good: GOOD,
-  bad: BAD,
-};

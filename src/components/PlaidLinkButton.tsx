@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { usePlaidLink, type PlaidLinkOnSuccess } from "react-plaid-link";
+import Button from "./ui/Button";
 
 export default function PlaidLinkButton() {
   const router = useRouter();
@@ -37,12 +38,15 @@ export default function PlaidLinkButton() {
   const { open, ready } = usePlaidLink({ token, onSuccess });
 
   return (
-    <button
+    <Button
+      variant="primary"
+      size="md"
       onClick={() => open()}
-      disabled={!ready || busy}
-      className="rounded-lg bg-thyme-800 px-4 py-2 text-sm font-medium text-white hover:bg-thyme-700 disabled:opacity-50"
+      disabled={!ready}
+      busy={busy}
+      busyLabel="Linking…"
     >
-      {busy ? "Linking…" : "Link a bank account"}
-    </button>
+      Link a bank account
+    </Button>
   );
 }

@@ -14,18 +14,7 @@ export function detailLabel(detail: string, primary: string | null): string {
 
 export type BudgetGroupKey = "NEEDS" | "WANTS" | "SAVINGS" | "OTHER";
 
-/** The three real groups. OTHER is a holding pen and is handled separately. */
-export const GROUP_META: { key: BudgetGroupKey; label: string; color: string }[] = [
-  { key: "NEEDS", label: "Needs", color: "#396e77" },
-  { key: "WANTS", label: "Wants", color: "#5c7f46" },
-  { key: "SAVINGS", label: "Savings", color: "#7c3f4e" },
-];
-
-export const OTHER_META = { key: "OTHER" as const, label: "Other", color: "#8a8f98" };
-
-/** Muted accents — easier on the eye than Tailwind's saturated defaults. */
-export const GOOD = "#5c7f46";
-export const BAD = "#a8565c";
+// Group labels and colours live in `./theme` — this module is shape and maths.
 
 /**
  * Savings works the other way round: putting money aside is the goal, so

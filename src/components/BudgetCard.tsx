@@ -1,7 +1,11 @@
 "use client";
 
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
+import { currency } from "@/lib/format";
+import { GROUP_META, tooltipStyle } from "@/lib/theme";
 import { useAppShell } from "./AppShell";
+import Button from "./ui/Button";
+import Widget from "./ui/Widget";
 
 export type BudgetGroupSummary = {
   group: "NEEDS" | "WANTS" | "SAVINGS";
@@ -10,31 +14,45 @@ export type BudgetGroupSummary = {
   allocated: number;
 };
 
-const COLORS: Record<BudgetGroupSummary["group"], string> = {
-  NEEDS: "#396e77",
-  WANTS: "#5c7f46",
-  SAVINGS: "#7c3f4e",
-};
-
-const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+const COLORS = Object.fromEntries(GROUP_META.map((g) => [g.key, g.color])) as Record<
+  BudgetGroupSummary["group"],
+  string
+>;
 
 export default function BudgetCard({ groups }: { groups: BudgetGroupSummary[] }) {
-  const data = groups.filter((g) => g.spent > 0);
   const shell = useAppShell();
 
   return (
+    <Widget
+      title="This month"
+      subtitle="Spending against each group's share"
+      actions={
+        shell && (
+          <Button variant="quiet" onClick={shell.openBudget}>
+            Edit budget
+          </Button>
+        )
+      }
+      expanded={() => <Breakdown groups={groups} chartHeight="h-[55vh]" />}
+    >
+      <Breakdown groups={groups} chartHeight="h-72" />
+    </Widget>
+  );
+}
+
+/** The same content at two sizes — only the chart's height changes. */
+function Breakdown({
+  groups,
+  chartHeight,
+}: {
+  groups: BudgetGroupSummary[];
+  chartHeight: string;
+}) {
+  const data = groups.filter((g) => g.spent > 0);
+
+  return (
     <div className="grid items-center gap-10 md:grid-cols-2">
-      <div className="rounded-2xl bg-white p-6 shadow-sm">
-        {shell && (
-          <div className="flex justify-end">
-            <button
-              onClick={shell.openBudget}
-              className="text-sm font-bold text-thyme-800 hover:text-thyme-600"
-            >
-              Edit budget
-            </button>
-          </div>
-        )}
+      <div>
         {groups.map((g, i) => (
           <div
             key={g.group}
@@ -57,7 +75,7 @@ export default function BudgetCard({ groups }: { groups: BudgetGroupSummary[] })
         ))}
       </div>
 
-      <div className="h-72">
+      <div className={chartHeight}>
         {data.length === 0 ? (
           <p className="flex h-full items-center justify-center text-sm text-zinc-500">
             No spending yet this month.
@@ -67,7 +85,7 @@ export default function BudgetCard({ groups }: { groups: BudgetGroupSummary[] })
             <PieChart>
               <Tooltip
                 formatter={(value, name) => [currency.format(Number(value)), name]}
-                contentStyle={{ fontSize: 12, borderRadius: 8 }}
+                contentStyle={tooltipStyle}
               />
               <Pie
                 data={data}

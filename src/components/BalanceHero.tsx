@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { greeting } from "@/lib/greeting";
+import { currency, longDate } from "@/lib/format";
+import HeroShell from "./HeroShell";
 
 type TxnPoint = { date: string; amount: number };
 type Range = "weekly" | "monthly" | "ytd" | "all";
@@ -13,8 +14,6 @@ const RANGES: { key: Range; label: string }[] = [
   { key: "ytd", label: "YTD" },
   { key: "all", label: "All Time" },
 ];
-
-const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
 function startOfRange(range: Range, transactions: TxnPoint[]): Date {
   const now = new Date();
@@ -83,15 +82,10 @@ function ChartTooltip({
 }) {
   if (!active || !payload?.length) return null;
   const point = payload[0].payload;
-  const label = new Date(`${point.date}T00:00:00`).toLocaleDateString("en-US", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
   return (
     <div className="rounded-lg bg-white/95 px-3 py-2 text-xs shadow-md">
       <p className="font-semibold text-thyme-900">{currency.format(point.balance)}</p>
-      <p className="text-zinc-500">{label}</p>
+      <p className="text-zinc-500">{longDate(point.date)}</p>
     </div>
   );
 }
@@ -120,99 +114,94 @@ export default function BalanceHero({
   }, [series]);
 
   return (
-    <section className="flex h-[90vh] min-h-[560px] flex-col">
-      <div className="flex min-h-0 flex-1 flex-col bg-thyme-900">
-        <div className="mx-auto w-[85%] pt-14">
-          <h1 className="text-inset text-4xl font-extrabold md:text-5xl">
-            {greeting()} {name}
-          </h1>
-          <p className="text-inset mt-4 text-7xl font-extrabold tracking-tight md:text-8xl">
-            {currency.format(netWorth)}
-          </p>
-          <p className="mt-2 text-base text-thyme-200">Across all accounts.</p>
-        </div>
-        {/*
-          The gradient is painted on the chart's background, anchored to the
-          container: pure white at the bottom, heading toward #166767 at the
-          top. The Area then fills the region ABOVE the line with the solid
-          hero color, so the background gradient only shows through below
-          the line — reaching exactly as far toward #166767 as the line is
-          high at any given point.
-        */}
-        <div
-          className="hero-chart mt-6 min-h-0 w-full flex-1"
-          style={{ background: "linear-gradient(to top, #ffffff 0%, #166767 100%)" }}
-        >
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={series} margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
-              <defs>
-                {/* Emits only the outer shadow of the below-line shape: blur its
-                    silhouette, push it upward, tint it, then cut away the part
-                    overlapping the shape itself. */}
-                <filter id="heroLineShadow" x="-20%" y="-20%" width="140%" height="140%">
-                  <feGaussianBlur in="SourceAlpha" stdDeviation="6" result="blur" />
-                  <feOffset in="blur" dy="-3" result="offsetBlur" />
-                  <feFlood floodColor="#082222" floodOpacity="0.6" result="color" />
-                  <feComposite in="color" in2="offsetBlur" operator="in" result="shadow" />
-                  <feComposite in="shadow" in2="SourceAlpha" operator="out" />
-                </filter>
-              </defs>
-              <XAxis dataKey="date" hide />
-              <YAxis hide domain={[domainLo, domainHi]} />
-              <Tooltip content={<ChartTooltip />} cursor={{ stroke: "#ffffff55" }} />
-              {/* Solid header color above the line */}
-              <Area
-                type="monotone"
-                dataKey="balance"
-                baseValue={domainHi}
-                stroke="none"
-                fill="#396e77"
-                fillOpacity={1}
-                isAnimationActive={false}
-              />
-              {/* Below-line mass, rendered as shadow only */}
-              <Area
-                type="monotone"
-                dataKey="balance"
-                baseValue={domainLo}
-                stroke="none"
-                fill="#000000"
-                fillOpacity={1}
-                className="hero-shadow-area"
-                isAnimationActive={false}
-              />
-              {/* Crisp line on top of the shadow */}
-              <Area
-                type="monotone"
-                dataKey="balance"
-                baseValue={domainLo}
-                stroke="#ffffff"
-                strokeWidth={2.5}
-                fillOpacity={0}
-                isAnimationActive={false}
-              />
-            </AreaChart>
-          </ResponsiveContainer>
-        </div>
+    <HeroShell
+      name={name}
+      figure={currency.format(netWorth)}
+      caption="Across all accounts."
+      footer={
+        <>
+          <div className="h-10 shrink-0 bg-gradient-to-b from-white to-[#fafafa]" />
+          <div className="flex flex-wrap items-center justify-center gap-4 pb-6">
+            {RANGES.map(({ key, label }) => (
+              <button
+                key={key}
+                onClick={() => setRange(key)}
+                className={`rounded-full px-6 py-2 text-base font-bold text-white transition-colors ${
+                  range === key
+                    ? "bg-thyme-950 ring-2 ring-thyme-950/30"
+                    : "bg-thyme-800 hover:bg-thyme-700"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </>
+      }
+    >
+      {/*
+        The gradient is painted on the chart's background, anchored to the
+        container: pure white at the bottom, heading toward #166767 at the
+        top. The Area then fills the region ABOVE the line with the solid
+        hero color, so the background gradient only shows through below
+        the line — reaching exactly as far toward #166767 as the line is
+        high at any given point.
+      */}
+      <div
+        className="hero-chart mt-6 min-h-0 w-full flex-1"
+        style={{ background: "linear-gradient(to top, #ffffff 0%, #166767 100%)" }}
+      >
+        <ResponsiveContainer width="100%" height="100%">
+          <AreaChart data={series} margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
+            <defs>
+              {/* Emits only the outer shadow of the below-line shape: blur its
+                  silhouette, push it upward, tint it, then cut away the part
+                  overlapping the shape itself. */}
+              <filter id="heroLineShadow" x="-20%" y="-20%" width="140%" height="140%">
+                <feGaussianBlur in="SourceAlpha" stdDeviation="6" result="blur" />
+                <feOffset in="blur" dy="-3" result="offsetBlur" />
+                <feFlood floodColor="#082222" floodOpacity="0.6" result="color" />
+                <feComposite in="color" in2="offsetBlur" operator="in" result="shadow" />
+                <feComposite in="shadow" in2="SourceAlpha" operator="out" />
+              </filter>
+            </defs>
+            <XAxis dataKey="date" hide />
+            <YAxis hide domain={[domainLo, domainHi]} />
+            <Tooltip content={<ChartTooltip />} cursor={{ stroke: "#ffffff55" }} />
+            {/* Solid header color above the line */}
+            <Area
+              type="monotone"
+              dataKey="balance"
+              baseValue={domainHi}
+              stroke="none"
+              fill="#396e77"
+              fillOpacity={1}
+              isAnimationActive={false}
+            />
+            {/* Below-line mass, rendered as shadow only */}
+            <Area
+              type="monotone"
+              dataKey="balance"
+              baseValue={domainLo}
+              stroke="none"
+              fill="#000000"
+              fillOpacity={1}
+              className="hero-shadow-area"
+              isAnimationActive={false}
+            />
+            {/* Crisp line on top of the shadow */}
+            <Area
+              type="monotone"
+              dataKey="balance"
+              baseValue={domainLo}
+              stroke="#ffffff"
+              strokeWidth={2.5}
+              fillOpacity={0}
+              isAnimationActive={false}
+            />
+          </AreaChart>
+        </ResponsiveContainer>
       </div>
-
-      <div className="h-10 shrink-0 bg-gradient-to-b from-white to-[#fafafa]" />
-
-      <div className="flex flex-wrap items-center justify-center gap-4 pb-6">
-        {RANGES.map(({ key, label }) => (
-          <button
-            key={key}
-            onClick={() => setRange(key)}
-            className={`rounded-full px-6 py-2 text-base font-bold text-white transition-colors ${
-              range === key
-                ? "bg-thyme-950 ring-2 ring-thyme-950/30"
-                : "bg-thyme-800 hover:bg-thyme-700"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-    </section>
+    </HeroShell>
   );
 }

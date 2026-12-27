@@ -1,6 +1,7 @@
 "use client";
 
 import { useAppShell } from "./AppShell";
+import Button from "./ui/Button";
 
 export default function BudgetSetup({ suggestedIncome }: { suggestedIncome: number | null }) {
   const shell = useAppShell();
@@ -15,13 +16,9 @@ export default function BudgetSetup({ suggestedIncome }: { suggestedIncome: numb
           ? ` — from your deposits, that looks like about $${Math.round(suggestedIncome).toLocaleString()} a month.`
           : "."}
       </p>
-      <button
-        onClick={() => shell?.openBudget()}
-        disabled={!shell}
-        className="rounded-xl bg-thyme-800 px-5 py-3 text-base font-bold text-white transition-colors hover:bg-thyme-700 disabled:opacity-50"
-      >
+      <Button variant="primary" size="lg" onClick={() => shell?.openBudget()} disabled={!shell}>
         Create a budget
-      </button>
+      </Button>
     </div>
   );
 }
