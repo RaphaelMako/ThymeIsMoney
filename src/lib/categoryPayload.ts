@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { budgetedTransactionsWhere } from "./budgetScope";
+import { loadSpending } from "./spending";
 
 import type { CategoryTxn } from "./categoryDetail";
 
@@ -10,18 +10,7 @@ export async function loadCategoryPayload(userId: string): Promise<{
   monthlyIncome: number | null;
 }> {
   const [txns, profile] = await Promise.all([
-    db.transaction.findMany({
-      where: { ...budgetedTransactionsWhere(userId), amount: { gt: 0 }, plaidCategoryPrimary: { not: null } },
-      select: {
-        id: true,
-        name: true,
-        merchantName: true,
-        date: true,
-        amount: true,
-        plaidCategoryPrimary: true,
-      },
-      orderBy: { date: "desc" },
-    }),
+    loadSpending(userId),
     db.budgetProfile.findFirst({
       where: { userId, isActive: true },
       include: { budgetCategories: { include: { category: true } } },
@@ -35,13 +24,11 @@ export async function loadCategoryPayload(userId: string): Promise<{
   }
 
   return {
-    transactions: txns.map((t) => ({
-      id: t.id,
-      name: t.merchantName ?? t.name,
-      date: t.date.toISOString().slice(0, 10),
-      amount: Number(t.amount),
-      category: t.plaidCategoryPrimary as string,
-    })),
+    transactions: txns.flatMap((t) =>
+      t.primary
+        ? [{ id: t.id, name: t.name, date: t.date, amount: t.amount, category: t.primary }]
+        : []
+    ),
     budgets,
     monthlyIncome: profile?.monthlyIncome != null ? Number(profile.monthlyIncome) : null,
   };

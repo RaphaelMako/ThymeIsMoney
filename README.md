@@ -46,6 +46,15 @@ filterable by this month, 6 months, YTD, 1 year or all time.
   extra savings, a group, or a named category.
 - **Repayments.** Attach an incoming deposit to the expense it offsets, so a
   group purchase only counts your share.
+- **Refunds.** A refund comes off the purchase it reverses when Thyme can match
+  them, and otherwise off its category in the month it arrives.
+- **Card payments.** Paying off a credit card doesn't count as spending while a
+  card is in your budget, since its purchases already do.
+- **Automatic sync.** Banks sync when you open Thyme and about hourly while it
+  stays open, accounts included. A banner appears when a bank needs you to sign
+  in again.
+- **Adding accounts.** To share an account you opened later, use **Add or remove
+  accounts** under Accounts on the dashboard.
 - **Account selection.** Untick an account and its transactions stop counting
   toward budgets and spending, while its balance still counts toward net worth.
 - **Savings reads the right way round.** Beating a savings target is good, so it
@@ -71,13 +80,23 @@ Create a `.env` with:
 ```bash
 DATABASE_URL="postgresql://thyme:thyme@localhost:5432/thyme"
 AUTH_SECRET="<openssl rand -base64 32>"
+TOKEN_ENCRYPTION_KEY="<openssl rand -base64 32>"
 PLAID_CLIENT_ID="..."
 PLAID_SECRET="..."
 PLAID_ENV="sandbox"
 ```
 
+`TOKEN_ENCRYPTION_KEY` encrypts the Plaid access tokens in the database. Keep a
+copy somewhere safe: without it, every bank has to be linked again.
+
 Sign up at `/login`, then click **Link a bank account**. In sandbox, any
 institution accepts `user_good` / `pass_good` (MFA code `1234`).
+
+## Tests
+
+```bash
+npm test    # budget, refund and rollover maths; needs no database
+```
 
 ## Working without Plaid
 

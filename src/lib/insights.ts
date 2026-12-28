@@ -3,15 +3,16 @@
 
 export type SpendTxn = {
   date: string;
-  amount: number; // Plaid convention: positive = money out
+  amount: number; // Plaid convention: positive = money out, negative = refunded
   category: string | null;
 };
 
 // Money movement that isn't really "spending"
 const NON_SPEND_CATEGORIES = new Set(["TRANSFER_IN", "TRANSFER_OUT", "LOAN_PAYMENTS"]);
 
+/** Expects entries from `loadSpending`, where a negative amount is a refund. */
 export function isSpend(txn: SpendTxn): boolean {
-  return txn.amount > 0 && !NON_SPEND_CATEGORIES.has(txn.category ?? "");
+  return txn.amount !== 0 && !NON_SPEND_CATEGORIES.has(txn.category ?? "");
 }
 
 export function prettyCategory(raw: string): string {

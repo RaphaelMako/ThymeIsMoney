@@ -15,8 +15,10 @@ export type SpendingRow = {
   category: string;
   /** Raw Plaid primary, used to open the category detail modal. */
   categoryKey: string | null;
-  cost: string; // pre-formatted, net of any repayments
-  /** Set only when repayments reduced the cost, so the original can be shown. */
+  /** An unlinked refund: money back that lowers its category's spending. */
+  isRefund: boolean;
+  cost: string; // pre-formatted, net of any repayments or refunds
+  /** Set only when repayments or refunds reduced the cost, so the original can be shown. */
   grossCost: string | null;
   offsets: { id: string; amount: number; label: string }[];
   description: string | null;
@@ -93,7 +95,7 @@ export default function SpendingTable({
               <th className="px-4 py-3 font-medium">Description</th>
               <th className="px-4 py-3 text-center font-medium">Receipts</th>
               <th className="px-4 py-3 text-right font-medium">Percent of Monthly</th>
-              {credits.length > 0 && <th className="px-4 py-3 font-medium">Repaid</th>}
+              {credits.length > 0 && <th className="px-4 py-3 font-medium">Repaid or refunded</th>}
             </tr>
           </thead>
           <tbody>
@@ -101,6 +103,9 @@ export default function SpendingTable({
               <tr key={row.id} className="border-b border-zinc-100 last:border-0">
                 <td className="max-w-48 truncate px-4 py-3 font-medium text-zinc-900">
                   {row.name}
+                  {row.isRefund && (
+                    <span className="ml-2 text-xs font-normal text-good-700">Refund</span>
+                  )}
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 text-zinc-500">{row.date}</td>
                 <td className="whitespace-nowrap px-4 py-3 capitalize text-zinc-500">
@@ -117,7 +122,7 @@ export default function SpendingTable({
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 text-right font-medium text-zinc-900">
                   {row.grossCost ? (
-                    <span title={`${row.grossCost} before repayments`}>
+                    <span title={`${row.grossCost} before money back`}>
                       <span className="mr-1 text-xs font-normal text-zinc-400 line-through">
                         {row.grossCost}
                       </span>
@@ -144,14 +149,14 @@ export default function SpendingTable({
                         <button
                           onClick={() => detach(o.id)}
                           disabled={busy}
-                          title="Remove this repayment"
+                          title="Unlink this"
                           className="ml-1 text-bad-600 hover:underline"
                         >
                           ×
                         </button>
                       </span>
                     ))}
-                    {linking === row.id ? (
+                    {row.isRefund ? null : linking === row.id ? (
                       <select
                         autoFocus
                         defaultValue=""
@@ -172,7 +177,7 @@ export default function SpendingTable({
                         onClick={() => setLinking(row.id)}
                         className="whitespace-nowrap text-xs font-bold text-thyme-800 hover:underline"
                       >
-                        + link repayment
+                        + link money back
                       </button>
                     )}
                   </td>

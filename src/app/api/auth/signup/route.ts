@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
-import { db } from "@/lib/db";
+import { db, isDatabaseOffline } from "@/lib/db";
+import { DATABASE_OFFLINE_MESSAGE } from "@/lib/offline";
 
 export async function POST(req: Request) {
   try {
@@ -25,6 +26,9 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ id: user.id, email: user.email }, { status: 201 });
   } catch (error) {
+    if (isDatabaseOffline(error)) {
+      return NextResponse.json({ error: DATABASE_OFFLINE_MESSAGE }, { status: 503 });
+    }
     console.error("Signup error:", error);
     return NextResponse.json({ error: "A server error occurred." }, { status: 500 });
   }

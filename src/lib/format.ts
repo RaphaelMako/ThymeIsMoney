@@ -94,3 +94,8 @@ export function monthLabelShort(monthKey: string): string {
     timeZone: "UTC",
   });
 }
+
+/** A real moment, not a `@db.Date`: shown in the machine's own time zone. */
+export function dateTime(at: Date): string {
+  return at.toLocaleString(LOCALE, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}

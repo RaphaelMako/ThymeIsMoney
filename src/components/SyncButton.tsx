@@ -2,16 +2,24 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Button from "./ui/Button";
+import { runSync } from "@/lib/syncClient";
+import Button, { type ButtonSize } from "./ui/Button";
 
-export default function SyncButton() {
+export default function SyncButton({
+  label = "Sync transactions",
+  size = "md",
+}: {
+  label?: string;
+  size?: ButtonSize;
+}) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
 
   async function handleSync() {
     setBusy(true);
     try {
-      await fetch("/api/plaid/sync", { method: "POST" });
+      // Problems show in the bank banner
+      await runSync();
       router.refresh();
     } finally {
       setBusy(false);
@@ -19,8 +27,8 @@ export default function SyncButton() {
   }
 
   return (
-    <Button variant="outline" size="md" onClick={handleSync} busy={busy} busyLabel="Syncing…">
-      Sync transactions
+    <Button variant="outline" size={size} onClick={handleSync} busy={busy} busyLabel="Syncing…">
+      {label}
     </Button>
   );
 }

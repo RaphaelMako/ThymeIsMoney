@@ -9,6 +9,7 @@ import { currency } from "@/lib/format";
 import { GROUP_META } from "@/lib/theme";
 import Button from "./ui/Button";
 import ModalShell from "./ui/ModalShell";
+import BankStatus from "./BankStatus";
 
 type Ctx = { openBudget: () => void };
 const AppShellContext = createContext<Ctx | null>(null);
@@ -45,6 +46,7 @@ export default function AppShell({
 
   return (
     <AppShellContext.Provider value={value}>
+      <BankStatus />
       <button
         onClick={() => setNavOpen(true)}
         aria-label="Open menu"

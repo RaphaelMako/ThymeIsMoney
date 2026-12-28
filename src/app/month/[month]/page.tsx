@@ -6,6 +6,8 @@ import SpendingTable from "@/components/SpendingTable";
 import CategoryModalProvider from "@/components/CategoryModal";
 import AppShell from "@/components/AppShell";
 import { buildSpendingRows } from "@/lib/spendingRows";
+import { buildCreditOptions } from "@/lib/refunds";
+import { loadSpending } from "@/lib/spending";
 import { currency, monthLabel } from "@/lib/format";
 import { loadCategoryPayload } from "@/lib/categoryPayload";
 import { budgetedTransactionsWhere } from "@/lib/budgetScope";
@@ -22,28 +24,35 @@ export default async function MonthPage({ params }: { params: Promise<{ month: s
   const end = new Date(start);
   end.setUTCMonth(end.getUTCMonth() + 1);
 
-  const [transactions, categoryPayload] = await Promise.all([
+  // A refund often lands a month or more after the purchase it belongs to
+  const creditsEnd = new Date(end);
+  creditsEnd.setUTCMonth(creditsEnd.getUTCMonth() + 3);
+
+  const [transactions, deposits, categoryPayload, spending] = await Promise.all([
     db.transaction.findMany({
       where: { ...budgetedTransactionsWhere(userId), date: { gte: start, lt: end } },
       orderBy: { date: "desc" },
       include: {
         _count: { select: { attachments: true } },
         offsetsAsExpense: { include: { credit: { select: { name: true, date: true } } } },
+        offsetsAsCredit: { select: { amount: true } },
       },
     }),
+    db.transaction.findMany({
+      where: {
+        ...budgetedTransactionsWhere(userId),
+        amount: { lt: 0 },
+        date: { gte: start, lt: creditsEnd },
+      },
+      orderBy: { date: "desc" },
+      include: { offsetsAsCredit: { select: { amount: true } } },
+    }),
     loadCategoryPayload(userId),
+    loadSpending(userId),
   ]);
 
-  const { rows, totalSpend } = buildSpendingRows(transactions, month);
-  const credits = transactions
-    .filter((t) => Number(t.amount) < 0)
-    .map((t) => ({
-      id: t.id,
-      amount: Math.abs(Number(t.amount)),
-      label: `${t.merchantName ?? t.name} · ${currency.format(Math.abs(Number(t.amount)))} · ${t.date
-        .toISOString()
-        .slice(0, 10)}`,
-    }));
+  const { rows, totalSpend } = buildSpendingRows(transactions, spending, month);
+  const credits = buildCreditOptions(deposits);
 
   return (
     <AppShell monthlyIncome={categoryPayload.monthlyIncome}>

@@ -17,8 +17,10 @@ import SpendingTable from "@/components/SpendingTable";
 import CategoryModalProvider from "@/components/CategoryModal";
 import AppShell from "@/components/AppShell";
 import { buildSpendingRows } from "@/lib/spendingRows";
-import { currency, longDate, monthLabel } from "@/lib/format";
+import { currency, dateTime, longDate, monthLabel } from "@/lib/format";
 import { loadCategoryPayload } from "@/lib/categoryPayload";
+import { buildCreditOptions } from "@/lib/refunds";
+import { loadSpending } from "@/lib/spending";
 import AccountToggle from "@/components/AccountToggle";
 
 export default async function Home() {
@@ -26,7 +28,7 @@ export default async function Home() {
   if (!session?.user?.id) redirect("/login");
   const userId = session.user.id;
 
-  const [bankAccounts, transactions, budgetProfile, categoryPayload] = await Promise.all([
+  const [bankAccounts, transactions, budgetProfile, categoryPayload, spending, banks] = await Promise.all([
     db.bankAccount.findMany({
       where: { plaidItem: { userId } },
       orderBy: { name: "asc" },
@@ -37,6 +39,7 @@ export default async function Home() {
       include: {
         _count: { select: { attachments: true } },
         offsetsAsExpense: { include: { credit: { select: { name: true, date: true } } } },
+        offsetsAsCredit: { select: { amount: true } },
       },
     }),
     db.budgetProfile.findFirst({
@@ -44,9 +47,15 @@ export default async function Home() {
       include: { budgetCategories: { include: { category: true } } },
     }),
     loadCategoryPayload(userId),
+    loadSpending(userId),
+    db.plaidItem.findMany({
+      where: { userId },
+      select: { id: true, plaidItemId: true, institutionName: true, lastSyncedAt: true },
+      orderBy: { createdAt: "asc" },
+    }),
   ]);
 
-  const netWorth = calculateNetWorth(bankAccounts);
+  const netWorth = calculateNetWorth(bankAccounts.filter((a) => a.isShared));
   // Budgets and spending only count accounts the user opted in
   const budgetedAccountIds = new Set(
     bankAccounts.filter((a) => a.includedInBudget).map((a) => a.id)
@@ -54,6 +63,11 @@ export default async function Home() {
   const budgetedTransactions = transactions.filter((t) =>
     budgetedAccountIds.has(t.bankAccountId)
   );
+  const lastSyncedAt = banks.reduce<Date | null>(
+    (latest, b) => (b.lastSyncedAt && (!latest || b.lastSyncedAt > latest) ? b.lastSyncedAt : latest),
+    null
+  );
+  const plaidBanks = banks.filter((b) => !b.plaidItemId.startsWith("local-fixture"));
   const hasLinkedBank = bankAccounts.length > 0;
   const chartTransactions = budgetedTransactions.map((t) => ({
     date: t.date.toISOString().slice(0, 10),
@@ -61,11 +75,7 @@ export default async function Home() {
   }));
   const recent = budgetedTransactions.slice(0, 5);
 
-  const spendTxns = budgetedTransactions.map((t) => ({
-    date: t.date.toISOString().slice(0, 10),
-    amount: Number(t.amount),
-    category: t.plaidCategoryPrimary,
-  }));
+  const spendTxns = spending.map((t) => ({ date: t.date, amount: t.amount, category: t.primary }));
   const today = new Date();
   const todayIso = today.toISOString().slice(0, 10);
   const weekly = weeklySpendComparison(spendTxns, todayIso);
@@ -102,7 +112,7 @@ export default async function Home() {
       SAVINGS: 0,
     };
     for (const t of spendTxns) {
-      if (t.amount <= 0 || t.date.slice(0, 7) !== thisMonth) continue;
+      if (t.date.slice(0, 7) !== thisMonth) continue;
       const group = groupForPlaidCategory(t.category);
       if (group) spent[group] += t.amount;
     }
@@ -116,19 +126,10 @@ export default async function Home() {
 
   // This Month's Spending table
   const thisMonthKey = todayIso.slice(0, 7);
-  const { rows: monthRows } = buildSpendingRows(budgetedTransactions, thisMonthKey);
+  const { rows: monthRows } = buildSpendingRows(budgetedTransactions, spending, thisMonthKey);
 
   // Deposits available to attach to an expense as a repayment
-  const credits = budgetedTransactions
-    .filter((t) => Number(t.amount) < 0)
-    .slice(0, 40)
-    .map((t) => ({
-      id: t.id,
-      amount: Math.abs(Number(t.amount)),
-      label: `${t.merchantName ?? t.name} · ${currency.format(Math.abs(Number(t.amount)))} · ${t.date
-        .toISOString()
-        .slice(0, 10)}`,
-    }));
+  const credits = buildCreditOptions(budgetedTransactions).slice(0, 40);
 
   // Past months with any activity, newest first
   const pastMonths = [
@@ -141,10 +142,10 @@ export default async function Home() {
 
   // Suggest income from deposits categorized as income by Plaid
   const incomeMonths = new Map<string, number>();
-  for (const t of spendTxns) {
-    if (t.amount < 0 && t.category === "INCOME") {
-      const month = t.date.slice(0, 7);
-      incomeMonths.set(month, (incomeMonths.get(month) ?? 0) + Math.abs(t.amount));
+  for (const t of budgetedTransactions) {
+    if (Number(t.amount) < 0 && t.plaidCategoryPrimary === "INCOME") {
+      const month = t.date.toISOString().slice(0, 7);
+      incomeMonths.set(month, (incomeMonths.get(month) ?? 0) + Math.abs(Number(t.amount)));
     }
   }
   const suggestedIncome =
@@ -167,9 +168,12 @@ export default async function Home() {
       />
 
       <main className="mx-auto flex w-[85%] flex-1 flex-col gap-12 pb-16 pt-4">
-        <div className="flex gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <PlaidLinkButton />
           {hasLinkedBank && <SyncButton />}
+          {lastSyncedAt && (
+            <p className="text-sm text-zinc-500">Last synced {dateTime(lastSyncedAt)}</p>
+          )}
         </div>
 
         <section>
@@ -312,6 +316,7 @@ export default async function Home() {
                     <p className="text-xs text-zinc-500">
                       {a.subtype ?? a.type}
                       {a.mask ? ` ••${a.mask}` : ""}
+                      {!a.isShared && " · no longer shared by your bank, not in net worth"}
                     </p>
                   </div>
                   <div className="flex items-center gap-4">
@@ -323,6 +328,20 @@ export default async function Home() {
                 </li>
               ))}
             </ul>
+          )}
+          {plaidBanks.length > 0 && (
+            <div className="mt-4 flex flex-wrap gap-3">
+              {plaidBanks.map((b) => (
+                <PlaidLinkButton
+                  key={b.id}
+                  itemId={b.id}
+                  chooseAccounts
+                  label={`Add or remove ${b.institutionName ?? "bank"} accounts`}
+                  variant="quiet"
+                  size="sm"
+                />
+              ))}
+            </div>
           )}
         </section>
       </main>

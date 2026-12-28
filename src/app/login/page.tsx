@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
+import { DATABASE_OFFLINE, DATABASE_OFFLINE_MESSAGE } from "@/lib/offline";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -32,7 +33,13 @@ export default function LoginPage() {
       }
       const result = await signIn("credentials", { email, password, redirect: false });
       if (result?.error) {
-        setError("Invalid email or password.");
+        setError(
+          result.code === DATABASE_OFFLINE
+            ? DATABASE_OFFLINE_MESSAGE
+            : result.error === "CredentialsSignin"
+              ? "Invalid email or password."
+              : "Thyme couldn't sign you in because of a problem on its side, not your password."
+        );
         return;
       }
       router.push("/");

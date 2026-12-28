@@ -1,5 +1,6 @@
 import { db } from "./db";
 import { budgetedTransactionsWhere } from "./budgetScope";
+import { loadSpending } from "./spending";
 
 import { groupForPlaidCategory } from "./budget";
 import { detailLabel, round2, type BudgetGroupKey, type CategoryNode } from "./categories";
@@ -126,65 +127,41 @@ export async function loadBudgetPage(userId: string, todayIso: string): Promise<
   const active = profileRows.find((p) => p.isActive) ?? null;
   if (active) await ensureProfileCoversCategories(userId, active.id);
 
-  const [placements, categories, mappings, transactions] = await Promise.all([
+  const [placements, categories, mappings, spending] = await Promise.all([
     active
       ? db.budgetCategory.findMany({ where: { budgetProfileId: active.id } })
       : Promise.resolve([]),
     db.category.findMany({ where: { userId }, orderBy: { name: "asc" } }),
     db.categoryMapping.findMany({ where: { userId } }),
-    db.transaction.findMany({
-      where: { ...budgetedTransactionsWhere(userId), amount: { gt: 0 }, plaidCategoryDetail: { not: null } },
-        select: {
-        id: true,
-        name: true,
-        merchantName: true,
-        amount: true,
-        date: true,
-        plaidCategoryDetail: true,
-      },
-    }),
+    loadSpending(userId),
   ]);
 
+  const transactions = spending.filter((t) => t.detail !== null);
   const detailToCategory = new Map(mappings.map((m) => [m.plaidDetail, m.categoryId]));
   const placementByCategory = new Map(placements.map((p) => [p.categoryId, p]));
-
-  // Offsets reduce the effective cost of the expense they're attached to
-  const offsets = await db.transactionOffset.findMany({ where: { userId } });
-  const offsetByExpense = new Map<string, number>();
-  for (const o of offsets) {
-    offsetByExpense.set(
-      o.expenseTransactionId,
-      (offsetByExpense.get(o.expenseTransactionId) ?? 0) + Number(o.amount)
-    );
-  }
 
   const currentMonth = todayIso.slice(0, 7);
   const monthlySpend: Record<string, Record<string, number>> = {};
   const merchantTotals = new Map<string, { total: number; count: number }>();
 
   for (const t of transactions) {
-    const categoryId = detailToCategory.get(t.plaidCategoryDetail as string);
+    const categoryId = detailToCategory.get(t.detail as string);
     if (!categoryId) continue;
-    const month = t.date.toISOString().slice(0, 7);
-    // Never let repayments push an expense below zero
-    const amount = Math.max(Number(t.amount) - (offsetByExpense.get(t.id) ?? 0), 0);
+    const month = t.date.slice(0, 7);
+    const amount = t.amount;
 
     monthlySpend[categoryId] ??= {};
     monthlySpend[categoryId][month] = round2((monthlySpend[categoryId][month] ?? 0) + amount);
 
-    const key = t.merchantName ?? t.name;
-    const entry = merchantTotals.get(key) ?? { total: 0, count: 0 };
+    const entry = merchantTotals.get(t.name) ?? { total: 0, count: 0 };
     entry.total += amount;
-    entry.count += 1;
-    merchantTotals.set(key, entry);
+    if (!t.isRefund) entry.count += 1;
+    merchantTotals.set(t.name, entry);
   }
 
   // Build the tree from this profile's placements
   const allMonths = monthsInSpan(
-    transactions.reduce((min, t) => {
-      const iso = t.date.toISOString().slice(0, 10);
-      return iso < min ? iso : min;
-    }, `${currentMonth}-01`),
+    transactions.reduce((min, t) => (t.date < min ? t.date : min), `${currentMonth}-01`),
     todayIso
   );
 
@@ -225,10 +202,10 @@ export async function loadBudgetPage(userId: string, todayIso: string): Promise<
     else nodes.push(node);
   }
 
-  const earliest = transactions.reduce((min, t) => {
-    const iso = t.date.toISOString().slice(0, 10);
-    return iso < min ? iso : min;
-  }, `${currentMonth}-01`);
+  const earliest = transactions.reduce(
+    (min, t) => (t.date < min ? t.date : min),
+    `${currentMonth}-01`
+  );
 
   // Income Plaid saw this month, against the declared take-home
   const incomeRows = await db.transaction.findMany({
@@ -281,6 +258,7 @@ export async function loadBudgetPage(userId: string, todayIso: string): Promise<
     monthlySpend,
     merchants: [...merchantTotals.entries()]
       .map(([name, v]) => ({ name, total: round2(v.total), count: v.count }))
+      .filter((m) => m.total > 0)
       .sort((a, b) => b.total - a.total)
       .slice(0, 12),
     todayIso,

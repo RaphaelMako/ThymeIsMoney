@@ -52,10 +52,17 @@ model PlaidItem {
   id              String   @id @default(cuid())
   userId          String
   plaidItemId     String   @unique
+  /// Encrypted at rest; read and write it through src/lib/tokenCrypto.ts.
   accessToken     String
   institutionId   String?
   institutionName String?
   nextCursor      String?
+  /// When a sync last started; throttles automatic syncs and stops overlaps.
+  lastSyncAttemptAt DateTime?
+  /// When a sync last finished successfully.
+  lastSyncedAt    DateTime?
+  /// Plaid error code from the last sync; null once a sync succeeds.
+  syncError       String?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
@@ -78,6 +85,9 @@ model BankAccount {
   /// Whether this account's transactions count toward budgets and spending
   /// totals. Off for accounts you track but don't budget from.
   includedInBudget Boolean  @default(true)
+  /// False once the bank stops sharing the account. Its past transactions
+  /// stay, but its last known balance no longer counts toward net worth.
+  isShared         Boolean  @default(true)
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
@@ -145,6 +155,8 @@ model Transaction {
   categoryId           String?
   categorySource       CategorySource @default(PLAID)
   description          String?
+  /// Set when the user unlinks a refund, so matching does not link it again.
+  refundLinkDismissed  Boolean        @default(false)
   createdAt            DateTime       @default(now())
   updatedAt            DateTime       @updatedAt
 
@@ -183,6 +195,8 @@ model TransactionOffset {
   expenseTransactionId String
   amount               Decimal  @db.Decimal(14, 2)
   note                 String?
+  /// True when refund matching created this rather than the user.
+  automatic            Boolean  @default(false)
   createdAt            DateTime @default(now())
 
   credit  Transaction @relation("OffsetCredit", fields: [creditTransactionId], references: [id], onDelete: Cascade)

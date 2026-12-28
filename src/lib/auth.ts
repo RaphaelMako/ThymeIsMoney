@@ -1,10 +1,16 @@
-import NextAuth from "next-auth";
+import NextAuth, { CredentialsSignin } from "next-auth";
 import type { Provider } from "next-auth/providers";
 import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import bcrypt from "bcryptjs";
-import { db } from "./db";
+import { db, isDatabaseOffline } from "./db";
+import { DATABASE_OFFLINE } from "./offline";
+
+/** Lets the login page tell "wrong password" from "database is off". */
+class DatabaseOfflineError extends CredentialsSignin {
+  code = DATABASE_OFFLINE;
+}
 
 const providers: Provider[] = [
   Credentials({
@@ -18,7 +24,9 @@ const providers: Provider[] = [
       const password = credentials?.password as string | undefined;
       if (!email || !password) return null;
 
-      const user = await db.user.findUnique({ where: { email } });
+      const user = await db.user.findUnique({ where: { email } }).catch((error) => {
+        throw isDatabaseOffline(error) ? new DatabaseOfflineError() : error;
+      });
       if (!user?.passwordHash) return null;
 
       const valid = await bcrypt.compare(password, user.passwordHash);
