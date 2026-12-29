@@ -83,7 +83,7 @@ function ChartTooltip({
   if (!active || !payload?.length) return null;
   const point = payload[0].payload;
   return (
-    <div className="rounded-lg bg-white/95 px-3 py-2 text-xs shadow-md">
+    <div className="rounded-lg bg-surface/95 px-3 py-2 text-xs shadow-md">
       <p className="font-semibold text-thyme-900">{currency.format(point.balance)}</p>
       <p className="text-zinc-500">{longDate(point.date)}</p>
     </div>
@@ -103,7 +103,7 @@ export default function BalanceHero({
   const series = useMemo(() => buildSeries(netWorth, transactions, range), [netWorth, transactions, range]);
 
   // Pad the y-domain: room below so the line never touches the chart floor
-  // (the gradient needs space to finish fading to white), and slight
+  // (the gradient needs space to finish fading into the page), and slight
   // headroom above so the stroke never clips the chart's top edge.
   const [domainLo, domainHi] = useMemo(() => {
     const values = series.map((p) => p.balance);
@@ -120,8 +120,7 @@ export default function BalanceHero({
       caption="Across all accounts."
       footer={
         <>
-          <div className="h-10 shrink-0 bg-gradient-to-b from-white to-[#fafafa]" />
-          <div className="flex flex-wrap items-center justify-center gap-4 pb-6">
+          <div className="flex flex-wrap items-center justify-center gap-4 pb-6 pt-10">
             {RANGES.map(({ key, label }) => (
               <button
                 key={key}
@@ -141,15 +140,15 @@ export default function BalanceHero({
     >
       {/*
         The gradient is painted on the chart's background, anchored to the
-        container: pure white at the bottom, heading toward #166767 at the
+        container: page colour at the bottom, heading toward --hero-glow at the
         top. The Area then fills the region ABOVE the line with the solid
         hero color, so the background gradient only shows through below
-        the line — reaching exactly as far toward #166767 as the line is
+        the line — reaching exactly as far toward --hero-glow as the line is
         high at any given point.
       */}
       <div
         className="hero-chart mt-6 min-h-0 w-full flex-1"
-        style={{ background: "linear-gradient(to top, #ffffff 0%, #166767 100%)" }}
+        style={{ background: "linear-gradient(to top, var(--background) 0%, var(--hero-glow) 100%)" }}
       >
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={series} margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
@@ -174,7 +173,7 @@ export default function BalanceHero({
               dataKey="balance"
               baseValue={domainHi}
               stroke="none"
-              fill="#396e77"
+              fill="var(--background-color-thyme-900)"
               fillOpacity={1}
               isAnimationActive={false}
             />

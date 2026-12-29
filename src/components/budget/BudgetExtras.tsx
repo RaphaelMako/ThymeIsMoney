@@ -1,5 +1,6 @@
 "use client";
 
+import { SECTION_TITLE } from "../ui/sectionTitle";
 import { Fragment, useMemo, useState } from "react";
 import { currency, currency0, monthLabelShort } from "@/lib/format";
 import { BAD, CHART, GOOD, GROUP_META, heatColor } from "@/lib/theme";
@@ -33,7 +34,7 @@ export default function BudgetExtras({
   return (
     <section>
       <div className="mb-5 flex flex-wrap items-center gap-3">
-        <h2 className="text-4xl font-bold text-thyme-900">More Views</h2>
+        <h2 className={SECTION_TITLE}>More Views</h2>
         <ToggleGroup options={VIEWS} value={view} onChange={setView} className="ml-auto" />
       </div>
 
@@ -63,7 +64,7 @@ function Heatmap({ categories, months }: { categories: FlatCategory[]; months: s
       >
         <span />
         {months.map((m) => (
-          <span key={m} className="truncate text-center text-[10px] text-zinc-500">
+          <span key={m} className="truncate text-center text-xs text-zinc-500">
             {monthLabelShort(m).replace(" ", "\u2009")}
           </span>
         ))}
@@ -158,7 +159,7 @@ function Ranking({ categories, months }: { categories: FlatCategory[]; months: s
                 }}
               />
               <span
-                className="absolute inset-y-0 w-0.5 bg-thyme-950"
+                className="absolute inset-y-0 w-0.5 bg-marker"
                 style={{ left: `${(1 / scale) * 100}%` }}
                 title="Budget"
               />
@@ -242,7 +243,7 @@ function GroupPace({
                 style={{ width: `${(spent / scale) * 100}%`, backgroundColor: CHART.spend }}
               />
               <div
-                className="absolute inset-y-0 w-0.5 bg-thyme-950"
+                className="absolute inset-y-0 w-0.5 bg-marker"
                 style={{ left: `${(allocation / scale) * 100}%` }}
                 title="Allocation"
               />

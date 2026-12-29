@@ -5,9 +5,11 @@ import { db } from "@/lib/db";
 import SpendingTable from "@/components/SpendingTable";
 import CategoryModalProvider from "@/components/CategoryModal";
 import AppShell from "@/components/AppShell";
+import { SECTION_TITLE } from "@/components/ui/sectionTitle";
 import { buildSpendingRows } from "@/lib/spendingRows";
 import { buildCreditOptions } from "@/lib/refunds";
 import { loadSpending } from "@/lib/spending";
+import { loadBudgetPage } from "@/lib/budgetPage";
 import { currency, monthLabel } from "@/lib/format";
 import { loadCategoryPayload } from "@/lib/categoryPayload";
 import { budgetedTransactionsWhere } from "@/lib/budgetScope";
@@ -28,7 +30,8 @@ export default async function MonthPage({ params }: { params: Promise<{ month: s
   const creditsEnd = new Date(end);
   creditsEnd.setUTCMonth(creditsEnd.getUTCMonth() + 3);
 
-  const [transactions, deposits, categoryPayload, spending] = await Promise.all([
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const [transactions, deposits, categoryPayload, spending, budget] = await Promise.all([
     db.transaction.findMany({
       where: { ...budgetedTransactionsWhere(userId), date: { gte: start, lt: end } },
       orderBy: { date: "desc" },
@@ -49,9 +52,10 @@ export default async function MonthPage({ params }: { params: Promise<{ month: s
     }),
     loadCategoryPayload(userId),
     loadSpending(userId),
+    loadBudgetPage(userId, todayIso),
   ]);
 
-  const { rows, totalSpend } = buildSpendingRows(transactions, spending, month);
+  const { rows, totalSpend } = buildSpendingRows(transactions, spending, month, budget.index);
   const credits = buildCreditOptions(deposits);
 
   return (
@@ -59,9 +63,9 @@ export default async function MonthPage({ params }: { params: Promise<{ month: s
     <CategoryModalProvider
       transactions={categoryPayload.transactions}
       budgets={categoryPayload.budgets}
-      todayIso={new Date().toISOString().slice(0, 10)}
+      todayIso={todayIso}
     >
-    <div className="flex flex-1 flex-col bg-zinc-50">
+    <div className="flex flex-1 flex-col bg-background">
       <header className="bg-thyme-900 px-6 py-10 text-white">
         <div className="mx-auto w-[85%]">
           <Link href="/" className="text-sm text-thyme-200 hover:text-white">
@@ -75,7 +79,7 @@ export default async function MonthPage({ params }: { params: Promise<{ month: s
 
       <main className="mx-auto flex w-[85%] flex-1 flex-col gap-8 py-8">
         <section>
-          <h2 className="mb-3 text-2xl font-bold text-thyme-900">Spending</h2>
+          <h2 className={`mb-4 ${SECTION_TITLE}`}>Spending</h2>
           <SpendingTable rows={rows} collapsible={false} credits={credits} />
         </section>
       </main>

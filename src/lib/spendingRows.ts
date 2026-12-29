@@ -1,6 +1,7 @@
 import type { Transaction } from "@prisma/client";
 import type { SpendingRow } from "@/components/SpendingTable";
 import type { SpendingEntry } from "./spending";
+import { categoryPath, type CategoryIndex } from "./budgetPage";
 import { isSpend, prettyCategory } from "./insights";
 import { currency, longDate } from "./format";
 import { isRefund, unusedCredit } from "./refunds";
@@ -11,6 +12,16 @@ type TxnWithAttachments = Transaction & {
   offsetsAsExpense: { id: string; amount: unknown; automatic: boolean; credit: { name: string; date: Date } }[];
 };
 
+/** The user's own category, or Plaid's broad one for money that isn't budgeted. */
+export function categoryLabel(
+  t: { plaidCategoryPrimary: string | null; plaidCategoryDetail: string | null },
+  index: CategoryIndex
+): { id: string | null; name: string } {
+  const [id] = categoryPath(index, t.plaidCategoryDetail);
+  if (id) return { id, name: index.names[id] };
+  return { id: null, name: t.plaidCategoryPrimary ? prettyCategory(t.plaidCategoryPrimary) : "—" };
+}
+
 /**
  * Rows for one month's spending table, with each row's share of that month's
  * spend. The total comes from `loadSpending`, so it matches the budget page.
@@ -18,7 +29,8 @@ type TxnWithAttachments = Transaction & {
 export function buildSpendingRows(
   transactions: TxnWithAttachments[],
   spending: SpendingEntry[],
-  monthKey: string
+  monthKey: string,
+  index: CategoryIndex
 ): { rows: SpendingRow[]; totalSpend: number } {
   const monthTxns = transactions.filter(
     (t) =>
@@ -57,13 +69,14 @@ export function buildSpendingRows(
     // What the expense actually cost you once repayments and refunds are taken off
     const amount = netAmount(t);
     const spend = isSpend(asSpendTxn(t));
+    const category = categoryLabel(t, index);
     return {
       id: t.id,
       isRefund: gross < 0,
       name: t.merchantName ?? t.name,
       date: longDate(t.date),
-      category: t.plaidCategoryPrimary ? prettyCategory(t.plaidCategoryPrimary) : "—",
-      categoryKey: t.plaidCategoryPrimary,
+      category: category.name,
+      categoryKey: category.id,
       cost: currency.format(amount),
       grossCost: offsetTotal > 0 ? currency.format(gross) : null,
       offsets,

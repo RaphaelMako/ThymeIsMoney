@@ -1,9 +1,10 @@
 "use client";
 
+import { SECTION_TITLE } from "../ui/sectionTitle";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { groupTotals, type CategoryNode } from "@/lib/categories";
+import { groupAllocations, groupTotals, type CategoryNode } from "@/lib/categories";
 import { currency } from "@/lib/format";
 import { CHART, GROUP_META } from "@/lib/theme";
 import { flattenForAnalysis } from "@/lib/budgetInsights";
@@ -53,20 +54,11 @@ export default function BudgetPageClient({
   const currentMonth = todayIso.slice(0, 7);
   const income = profile.monthlyIncome;
 
-  const allocations: Record<CoreKey, number> = {
-    NEEDS: income * split.needs,
-    WANTS: income * split.wants,
-    SAVINGS: income * split.savings,
-  };
-  // Unplanned income tops up the group it is routed to. A windfall aimed at a
-  // single category lands in that category's group.
-  if (windfall.amount > 0) {
-    const targetGroup: CoreKey | null =
-      windfall.target === "CATEGORY"
-        ? ((nodes.find((n) => n.id === windfall.targetCategoryId)?.group ?? null) as CoreKey | null)
-        : (windfall.target as CoreKey);
-    if (targetGroup && targetGroup in allocations) allocations[targetGroup] += windfall.amount;
-  }
+  const allocations = groupAllocations(
+    { ...profile, needsPct: split.needs, wantsPct: split.wants, savingsPct: split.savings },
+    windfall,
+    nodes
+  );
 
   const totals = useMemo(
     () => ({
@@ -112,7 +104,7 @@ export default function BudgetPageClient({
   }
 
   return (
-    <div className="flex flex-1 flex-col bg-zinc-50">
+    <div className="flex flex-1 flex-col bg-background">
       <BudgetHero pairs={heroPairs} name={name} totalLeft={income - totalSpent} />
 
       <main className="mx-auto flex w-[92%] max-w-[80rem] flex-1 flex-col gap-14 py-12">
@@ -123,7 +115,7 @@ export default function BudgetPageClient({
               value={profile.id}
               onChange={(e) => switchProfile(e.target.value)}
               disabled={busy}
-              className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-bold text-black"
+              className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-bold text-foreground"
             >
               {profiles.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -158,7 +150,7 @@ export default function BudgetPageClient({
 
         <section>
           <div className="mb-2 flex flex-wrap items-center gap-3">
-            <h2 className="text-4xl font-bold text-thyme-900">Your Split</h2>
+            <h2 className={SECTION_TITLE}>Your Split</h2>
             <Link href="/budget/setup?tab=settings" className={`ml-auto ${buttonClass("quiet")}`}>
               Edit split and income
             </Link>

@@ -51,7 +51,7 @@ export default function LoginPage() {
 
   return (
     <div className="flex flex-1 items-center justify-center bg-zinc-50 p-6">
-      <div className="w-full max-w-sm rounded-2xl bg-white p-8 shadow-sm">
+      <div className="w-full max-w-sm rounded-2xl bg-surface p-8 shadow-sm">
         <h1 className="mb-1 text-2xl font-semibold text-thyme-900">Thyme</h1>
         <p className="mb-6 text-sm text-zinc-500">
           {mode === "login" ? "Sign in to your account" : "Create your account"}
@@ -64,7 +64,7 @@ export default function LoginPage() {
               placeholder="Name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="rounded-lg border border-zinc-300 px-3 py-2 text-sm text-black placeholder-zinc-400"
+              className="rounded-lg border border-zinc-300 px-3 py-2 text-sm text-foreground placeholder-zinc-400"
             />
           )}
           <input
@@ -73,7 +73,7 @@ export default function LoginPage() {
             placeholder="Email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="rounded-lg border border-zinc-300 px-3 py-2 text-sm text-black placeholder-zinc-400"
+            className="rounded-lg border border-zinc-300 px-3 py-2 text-sm text-foreground placeholder-zinc-400"
           />
           <input
             type="password"
@@ -82,7 +82,7 @@ export default function LoginPage() {
             placeholder="Password (8+ characters)"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="rounded-lg border border-zinc-300 px-3 py-2 text-sm text-black placeholder-zinc-400"
+            className="rounded-lg border border-zinc-300 px-3 py-2 text-sm text-foreground placeholder-zinc-400"
           />
           {error && <p className="text-sm text-red-600">{error}</p>}
           <button

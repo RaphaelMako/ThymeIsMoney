@@ -5,8 +5,8 @@
  * `@theme` block in `globals.css`). This file covers the colours that have to
  * be real values instead: SVG fills, Recharts props and inline styles.
  *
- * Keep the two in step — the group colours here are the same hexes the
- * `thyme-*`, `good-*` and `bad-*` scales are anchored on.
+ * Most are CSS variables, defined for light and dark mode in `globals.css`, so
+ * a chart changes with the theme without re-rendering. Plain hexes work on both.
  */
 
 import type { BudgetGroupKey } from "./categories";
@@ -18,6 +18,8 @@ export type GroupMeta<K extends BudgetGroupKey = BudgetGroupKey> = {
   key: K;
   label: string;
   color: string;
+  /** Text drawn on top of `color`. */
+  ink: string;
   /** Shown wherever the groups need explaining rather than just naming. */
   blurb: string;
 };
@@ -28,18 +30,21 @@ export const GROUP_META: GroupMeta<CoreGroupKey>[] = [
     key: "NEEDS",
     label: "Needs",
     color: "#396e77",
+    ink: "#ffffff",
     blurb: "Rent, groceries, transport, bills",
   },
   {
     key: "WANTS",
     label: "Wants",
-    color: "#5c7f46",
+    color: "#85c3ce",
+    ink: "#171717",
     blurb: "Eating out, entertainment, travel",
   },
   {
     key: "SAVINGS",
     label: "Savings",
-    color: "#7c3f4e",
+    color: "#528a53",
+    ink: "#ffffff",
     blurb: "Transfers to savings and investments",
   },
 ];
@@ -49,12 +54,21 @@ export const OTHER_META: GroupMeta<"OTHER"> = {
   key: "OTHER",
   label: "Other",
   color: "#8a8f98",
+  ink: "#ffffff",
   blurb: "Not yet placed into a group",
 };
 
+/** The dashboard's Budget section draws the groups as three teals instead. */
+export const DASHBOARD_GROUP_COLORS: Record<BudgetGroupKey, string> = {
+  NEEDS: "var(--dash-needs)",
+  WANTS: "var(--dash-wants)",
+  SAVINGS: "var(--dash-savings)",
+  OTHER: "var(--dash-other)",
+};
+
 /** Muted accents — easier on the eye than Tailwind's saturated green/red. */
-export const GOOD = "#5c7f46";
-export const BAD = "#a8565c";
+export const GOOD = "var(--color-good-600)";
+export const BAD = "var(--color-bad-600)";
 
 /**
  * The three-series palette shared by the category modal, the comparison chart
@@ -63,12 +77,19 @@ export const BAD = "#a8565c";
  * don't reorder these without changing all three.
  */
 export const CHART = {
-  spend: "#85C3CE",
-  average: "#396E77",
-  budget: "#1B4C54",
+  spend: "var(--chart-spend)",
+  average: "var(--chart-average)",
+  budget: "var(--chart-budget)",
   /** The budget hero's total pair, kept green to separate it from the groups. */
-  totalSpent: "#8FBF7F",
-  totalBudget: "#1E5B33",
+  totalSpent: "var(--chart-total-spent)",
+  totalBudget: "var(--chart-total-budget)",
+} as const;
+
+/** The same three steps in red, for a category that has gone over its budget. */
+export const CHART_OVER = {
+  spend: "var(--chart-over-spend)",
+  average: "var(--chart-over-average)",
+  budget: "var(--chart-over-budget)",
 } as const;
 
 /**
@@ -77,19 +98,19 @@ export const CHART = {
  * distinguishable when a chart only uses the first few.
  */
 export const SERIES_PALETTE = [
-  "#85C3CE",
-  "#5c7f46",
+  CHART.spend,
+  GOOD,
   "#a06fa8",
-  "#396E77",
+  CHART.average,
   "#c08a3e",
-  "#7c3f4e",
+  "var(--series-plum)",
   "#4f8f8a",
   "#8f6b4f",
 ];
 
 /** Green under budget, amber near it, red over. `null` means no spend at all. */
 export function heatColor(ratio: number | null): string {
-  if (ratio === null) return "#f4f4f5";
+  if (ratio === null) return "var(--heat-empty)";
   if (ratio > 1.15) return "#a8565c";
   if (ratio > 1.0) return "#cf9a70";
   if (ratio > 0.9) return "#d3c37f";
@@ -101,11 +122,13 @@ export function heatColor(ratio: number | null): string {
 
 /** Shared Recharts tooltip chrome, so every chart's popup matches. */
 export const tooltipStyle = {
-  fontSize: 12,
+  fontSize: 14,
   borderRadius: 8,
-  border: "1px solid #e4e4e7",
+  border: "1px solid var(--color-zinc-200)",
+  backgroundColor: "var(--surface)",
+  color: "var(--foreground)",
 } as const;
 
 /** Axis styling shared by the charts that show their axes. */
-export const axisTick = { fontSize: 10, fill: "#71717a" } as const;
-export const axisLine = { stroke: "#d4d4d8" } as const;
+export const axisTick = { fontSize: 12, fill: "var(--color-zinc-500)" } as const;
+export const axisLine = { stroke: "var(--color-zinc-300)" } as const;

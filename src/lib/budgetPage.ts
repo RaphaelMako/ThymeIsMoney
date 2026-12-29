@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { db } from "./db";
 import { budgetedTransactionsWhere } from "./budgetScope";
 import { loadSpending } from "./spending";
@@ -28,7 +29,28 @@ export type Windfall = {
   targetLabel: string;
 };
 
+/** Finds the user's own category, and its parents, for a Plaid detailed category. */
+export type CategoryIndex = {
+  byDetail: Record<string, string>;
+  names: Record<string, string>;
+  /** Plaid's broad category, for the categories that came from one. */
+  primaries: Record<string, string | null>;
+  parents: Record<string, string>;
+};
+
+/** The category a transaction belongs to, followed by the ones it's nested in. */
+export function categoryPath(index: CategoryIndex, detail: string | null): string[] {
+  const path: string[] = [];
+  let id: string | undefined = detail ? index.byDetail[detail] : undefined;
+  while (id && !path.includes(id)) {
+    path.push(id);
+    id = index.parents[id];
+  }
+  return path;
+}
+
 export type BudgetPageData = {
+  index: CategoryIndex;
   profile: ProfileSummary | null;
   profiles: ProfileSummary[];
   nodes: CategoryNode[];
@@ -117,7 +139,7 @@ export async function ensureProfileCoversCategories(
   });
 }
 
-export async function loadBudgetPage(userId: string, todayIso: string): Promise<BudgetPageData> {
+export const loadBudgetPage = cache(async (userId: string, todayIso: string): Promise<BudgetPageData> => {
   await ensureCategoriesSeeded(userId);
 
   const profileRows = await db.budgetProfile.findMany({
@@ -191,13 +213,17 @@ export async function loadBudgetPage(userId: string, todayIso: string): Promise<
       children: [],
     });
   }
+  const parents: Record<string, string> = {};
   const nodes: CategoryNode[] = [];
   const unplaced: CategoryNode[] = [];
   for (const c of categories) {
     const node = byId.get(c.id)!;
     const parentId = placementByCategory.get(c.id)?.parentCategoryId ?? null;
     const parent = parentId ? byId.get(parentId) : undefined;
-    if (parent) parent.children.push(node);
+    if (parent) {
+      parent.children.push(node);
+      parents[c.id] = parent.id;
+    }
     else if (node.group === "OTHER") unplaced.push(node);
     else nodes.push(node);
   }
@@ -243,6 +269,12 @@ export async function loadBudgetPage(userId: string, todayIso: string): Promise<
   });
 
   return {
+    index: {
+      byDetail: Object.fromEntries(detailToCategory),
+      names: Object.fromEntries(categories.map((c) => [c.id, c.name])),
+      primaries: Object.fromEntries(categories.map((c) => [c.id, c.plaidPrimary])),
+      parents,
+    },
     profile: active ? toSummary(active) : null,
     profiles: profileRows.map(toSummary),
     nodes,
@@ -263,4 +295,4 @@ export async function loadBudgetPage(userId: string, todayIso: string): Promise<
       .slice(0, 12),
     todayIso,
   };
-}
+});

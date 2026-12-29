@@ -6,7 +6,8 @@ export type CategoryTxn = {
   name: string;
   date: string;
   amount: number;
-  category: string;
+  /** The category's id, then the ids of any categories it's nested in. */
+  categories: string[];
 };
 
 export type ListRange = "month" | "6m" | "ytd" | "1y" | "all";

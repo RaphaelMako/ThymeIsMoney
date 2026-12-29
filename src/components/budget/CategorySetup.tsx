@@ -337,7 +337,7 @@ export default function CategorySetup({
           value={c.group}
           onChange={(e) => moveToGroup(c.id, e.target.value as BudgetGroupKey)}
           aria-label={`Group for ${c.name}`}
-          className="w-full rounded-lg border border-zinc-300 px-1 py-1 text-xs text-black"
+          className="w-full rounded-lg border border-zinc-300 px-1 py-1 text-xs text-foreground"
         >
           {COLUMNS.map((col) => (
             <option key={col.key} value={col.key}>
@@ -366,7 +366,7 @@ export default function CategorySetup({
               value={c.monthlyLimit || ""}
               onChange={(e) => patch(c.id, { monthlyLimit: Number(e.target.value) || 0 })}
               aria-label={`Monthly budget for ${c.name}`}
-              className="w-full rounded-lg border border-zinc-300 py-1 pl-5 pr-2 text-xs text-black"
+              className="w-full rounded-lg border border-zinc-300 py-1 pl-5 pr-2 text-xs text-foreground"
             />
           </div>
         ),
@@ -403,7 +403,7 @@ export default function CategorySetup({
             }
             aria-label={`Largest ${c.name} balance that can carry`}
             title="Largest balance that can be carried, in either direction"
-            className="w-full rounded-lg border border-zinc-300 px-2 py-1 text-xs text-black"
+            className="w-full rounded-lg border border-zinc-300 px-2 py-1 text-xs text-foreground"
           />
         ),
     },
@@ -426,7 +426,7 @@ export default function CategorySetup({
             }
             aria-label={`Wipe an untouched ${c.name} balance after this many months`}
             title="Wipe an untouched balance after this many idle months"
-            className="w-full rounded-lg border border-zinc-300 px-2 py-1 text-xs text-black"
+            className="w-full rounded-lg border border-zinc-300 px-2 py-1 text-xs text-foreground"
           />
         ),
     },
@@ -473,7 +473,7 @@ export default function CategorySetup({
               value={profiles.find((p) => p.isActive)?.id ?? ""}
               onChange={(e) => switchProfile(e.target.value)}
               disabled={busy}
-              className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-bold text-black"
+              className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-bold text-foreground"
             >
               {profiles.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -536,7 +536,7 @@ export default function CategorySetup({
                 onChange={(e) => setNewName(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && addCategory()}
                 placeholder="New category name"
-                className="w-56 rounded-lg border border-zinc-300 px-3 py-1.5 text-sm text-black placeholder-zinc-400"
+                className="w-56 rounded-lg border border-zinc-300 px-3 py-1.5 text-sm text-foreground placeholder-zinc-400"
               />
               <Button variant="primary" onClick={addCategory} disabled={busy || !newName.trim()}>
                 Add category
@@ -561,7 +561,7 @@ export default function CategorySetup({
                   className={`flex min-h-64 flex-col rounded-2xl border-2 p-3 transition-colors ${
                     dropTarget === col.key
                       ? "border-thyme-700 bg-thyme-50"
-                      : "border-zinc-200 bg-white"
+                      : "border-zinc-200 bg-surface"
                   }`}
                 >
                   <div className="mb-3 flex items-center gap-2">
@@ -644,7 +644,7 @@ export default function CategorySetup({
                           patchProfile({ monthlyIncome: v });
                         }
                       }}
-                      className="w-36 rounded-lg border border-zinc-300 py-1.5 pl-5 pr-2 text-sm text-black"
+                      className="w-36 rounded-lg border border-zinc-300 py-1.5 pl-5 pr-2 text-sm text-foreground"
                     />
                   </span>
                 </label>
@@ -707,7 +707,7 @@ export default function CategorySetup({
                         });
                       }
                     }}
-                    className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-bold text-black"
+                    className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-bold text-foreground"
                   >
                     <option value="">Choose a category…</option>
                     {items

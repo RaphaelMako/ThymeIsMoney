@@ -3,6 +3,7 @@
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
 import type { WeeklyComparison } from "@/lib/insights";
 import { currency } from "@/lib/format";
+import { axisTick, tooltipStyle } from "@/lib/theme";
 
 export default function SpendingInsightCard({ comparison }: { comparison: WeeklyComparison }) {
   const { points, diff } = comparison;
@@ -10,21 +11,21 @@ export default function SpendingInsightCard({ comparison }: { comparison: Weekly
 
   return (
     <div className="flex flex-col justify-between gap-2">
-      <p className="text-xl font-bold leading-snug text-zinc-900">
+      <p className="text-2xl font-bold leading-snug text-zinc-900">
         You&apos;re spending{" "}
         <span className={less ? "text-green-700" : "text-red-600"}>
           {currency.format(Math.abs(diff))} {less ? "less" : "more"}
         </span>{" "}
         than usual
       </p>
-      <div className="h-36">
+      <div className="h-48">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={points} margin={{ top: 4, right: 6, bottom: 0, left: 6 }}>
+          <LineChart data={points} margin={{ top: 4, right: 18, bottom: 0, left: 18 }}>
             <XAxis
               dataKey="label"
-              tick={{ fontSize: 8, fill: "#71717a" }}
+              tick={{ ...axisTick, fontSize: 11 }}
               angle={-45}
-              height={28}
+              height={40}
               tickMargin={8}
               axisLine={false}
               tickLine={false}
@@ -35,12 +36,12 @@ export default function SpendingInsightCard({ comparison }: { comparison: Weekly
                 currency.format(Number(value)),
                 name === "current" ? "This week" : "Usual",
               ]}
-              contentStyle={{ fontSize: 11, borderRadius: 8 }}
+              contentStyle={tooltipStyle}
             />
             <Line
               type="monotone"
               dataKey="usual"
-              stroke="#a7d3a6"
+              stroke="var(--line-usual)"
               strokeWidth={2}
               dot={false}
               isAnimationActive={false}
@@ -48,7 +49,7 @@ export default function SpendingInsightCard({ comparison }: { comparison: Weekly
             <Line
               type="monotone"
               dataKey="current"
-              stroke="#1e3a5f"
+              stroke="var(--line-current)"
               strokeWidth={2}
               dot={false}
               isAnimationActive={false}

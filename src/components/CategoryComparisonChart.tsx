@@ -1,55 +1,46 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { CategoryRow } from "@/lib/insights";
+import { isOverBudget, type ComparisonRow } from "@/lib/comparison";
 import { currency0 } from "@/lib/format";
-import { CHART } from "@/lib/theme";
+import { CHART, CHART_OVER } from "@/lib/theme";
 import { useCategoryModal } from "./CategoryModal";
 import { SegmentedControl } from "./ui/Toggle";
-
-export type ComparisonRow = CategoryRow & { monthlyBudget?: number };
 
 type SeriesKey = "thisMonth" | "monthlyAverage" | "monthlyBudget";
 type SortKey = "budgetUsage" | SeriesKey;
 type Ticker = "nominal" | "percent";
 
-const SERIES: { key: SeriesKey; label: string; color: string }[] = [
-  { key: "thisMonth", label: "This Month", color: CHART.spend },
-  { key: "monthlyAverage", label: "Monthly Average", color: CHART.average },
-  { key: "monthlyBudget", label: "Monthly Budget", color: CHART.budget },
+const SERIES: { key: SeriesKey; label: string; color: string; over: string }[] = [
+  { key: "thisMonth", label: "This Month", color: CHART.spend, over: CHART_OVER.spend },
+  { key: "monthlyAverage", label: "Monthly Average", color: CHART.average, over: CHART_OVER.average },
+  { key: "monthlyBudget", label: "Monthly Budget", color: CHART.budget, over: CHART_OVER.budget },
 ];
 
 const SORTS: { key: SortKey; label: string }[] = [
-  { key: "budgetUsage", label: "Budget usage" },
-  { key: "thisMonth", label: "This month" },
-  { key: "monthlyAverage", label: "Monthly average" },
-  { key: "monthlyBudget", label: "Monthly budget" },
+  { key: "budgetUsage", label: "Budget Usage" },
+  { key: "thisMonth", label: "This Month" },
+  { key: "monthlyAverage", label: "Monthly Average" },
+  { key: "monthlyBudget", label: "Monthly Budget" },
 ];
 
-/**
- * In dollars, the largest budget renders at this share of the plot; in
- * percent, this is where 100% of budget lands. Either way it leaves headroom
- * above for categories that overspend.
- */
+/** In percent, 100% of budget lands here, leaving headroom for overspending. */
 const BUDGET_BAND = 0.72;
 
 /**
- * Floor for a column's overall height in dollar mode, so a small category
- * never collapses into an unreadable sliver.
+ * In dollars, the shortest a category's tallest bar can be. Bars are true to
+ * each other within a category; across categories the scale is compressed so
+ * rent doesn't flatten coffee.
  */
-const MIN_COLUMN_PCT = 50;
+const MIN_COLUMN_PCT = 40;
 
-/** Hard floor for an individual bar, guarding against near-zero values vanishing. */
-const MIN_BAR_PCT = 6;
+/** Floor for a single bar, so a near-zero value doesn't vanish. */
+const MIN_BAR_PCT = 3;
 
-/** Column geometry, in px — columns are placed by transform so they can slide. */
-const COLUMN_W = 56;
-const COLUMN_GAP = 12;
+/** Narrowest a category can get before the chart scrolls sideways. */
+const MIN_COLUMN_W = 116;
 
-/** Pixel height of the plot area (h-72), used to decide if a label fits inside its bar. */
-const CHART_HEIGHT_PX = 288;
-
-const SLIDE = "transform 420ms cubic-bezier(0.22, 0.61, 0.36, 1), height 420ms cubic-bezier(0.22, 0.61, 0.36, 1)";
+const EASE = "420ms cubic-bezier(0.22, 0.61, 0.36, 1)";
 
 export default function CategoryComparisonChart({ rows }: { rows: ComparisonRow[] }) {
   const [sortKey, setSortKey] = useState<SortKey>("budgetUsage");
@@ -61,81 +52,48 @@ export default function CategoryComparisonChart({ rows }: { rows: ComparisonRow[
   const mode: Ticker = hasAnyBudget ? ticker : "nominal";
 
   const sorted = useMemo(() => {
-    const withUsage = rows.map((r) => ({
-      ...r,
-      usage: r.monthlyBudget && r.monthlyBudget > 0 ? r.thisMonth / r.monthlyBudget : null,
-    }));
-
     // Percent of budget is meaningless without one, so those drop out in % mode
-    const visible =
-      mode === "percent" ? withUsage.filter((r) => (r.monthlyBudget ?? 0) > 0) : withUsage;
+    const visible = mode === "percent" ? rows.filter((r) => (r.monthlyBudget ?? 0) > 0) : [...rows];
+    const usage = (r: ComparisonRow) =>
+      r.monthlyBudget === undefined ? null : r.thisMonth / Math.max(r.monthlyBudget, 0.01);
 
     if (sortKey === "budgetUsage") {
-      // Furthest under budget on the left, at-or-over budget on the right.
+      // Furthest under budget on the left, over budget on the right.
       // Categories with no budget can't be ranked, so they trail at the end.
       return visible.sort((a, b) => {
-        if (a.usage === null && b.usage === null) return b.thisMonth - a.thisMonth;
-        if (a.usage === null) return 1;
-        if (b.usage === null) return -1;
-        return a.usage - b.usage;
+        const [ua, ub] = [usage(a), usage(b)];
+        if (ua === null && ub === null) return b.thisMonth - a.thisMonth;
+        if (ua === null) return 1;
+        if (ub === null) return -1;
+        return ua - ub;
       });
     }
 
     // Value sorts follow the ticker: dollars in $ mode, share of budget in %
-    const metric = (r: (typeof visible)[number]) => {
-      const value = r[sortKey] ?? 0;
-      if (mode === "nominal") return value;
-      return r.monthlyBudget && r.monthlyBudget > 0 ? value / r.monthlyBudget : -1;
-    };
+    const metric = (r: ComparisonRow) =>
+      (r[sortKey] ?? 0) / (mode === "percent" ? r.monthlyBudget! : 1);
     return visible.sort((a, b) => metric(b) - metric(a));
   }, [rows, sortKey, mode]);
 
-  const barsFor = useMemo(() => {
-    const maxBudget = Math.max(0, ...rows.map((r) => r.monthlyBudget ?? 0));
-    const maxAny = Math.max(
-      1,
-      ...rows.flatMap((r) => [r.thisMonth, r.monthlyAverage, r.monthlyBudget ?? 0])
-    );
-    const fullHeightValue = maxBudget > 0 ? maxBudget / BUDGET_BAND : maxAny;
+  const barHeight = useMemo(() => {
+    const tallest = (r: ComparisonRow) =>
+      Math.max(r.thisMonth, r.monthlyAverage, r.monthlyBudget ?? 0);
+    const max = Math.max(1, ...rows.map(tallest));
 
-    return (row: ComparisonRow) => {
-      // Paint tallest first so shorter bars sit in front and cast onto them
-      const bars = SERIES.map((s) => ({ ...s, value: row[s.key] ?? 0 }))
-        .filter((b) => b.value > 0)
-        .sort((a, b) => b.value - a.value);
-
-      if (mode === "percent") {
-        // Every budget bar lands on the band, so a category spending 120% of a
-        // small budget stands taller than one at 110% of a large budget.
-        const budget = row.monthlyBudget ?? 0;
-        return bars.map((b) => ({
-          ...b,
-          pct:
-            budget > 0
-              ? Math.max(Math.min((b.value / budget) * BUDGET_BAND, 1) * 100, MIN_BAR_PCT)
-              : MIN_BAR_PCT,
-        }));
-      }
-
-      // Dollars: the column sits on the global budget-relative scale with a
-      // floor, then bars divide that height by their true ratio to the tallest
-      // so the layered sections stay legible.
-      const columnMax = bars[0]?.value ?? 0;
-      const columnPct =
-        MIN_COLUMN_PCT + Math.min(columnMax / fullHeightValue, 1) * (100 - MIN_COLUMN_PCT);
-      return bars.map((b) => ({
-        ...b,
-        pct: columnMax > 0 ? Math.max((b.value / columnMax) * columnPct, MIN_BAR_PCT) : MIN_BAR_PCT,
-      }));
+    return (row: ComparisonRow, value: number) => {
+      if (value <= 0) return 0;
+      const share =
+        mode === "percent"
+          ? Math.min((value / row.monthlyBudget!) * BUDGET_BAND, 1) * 100
+          : (value / tallest(row)) *
+            (MIN_COLUMN_PCT + (tallest(row) / max) * (100 - MIN_COLUMN_PCT));
+      return Math.max(share, MIN_BAR_PCT);
     };
   }, [rows, mode]);
 
   // Columns keep a stable DOM order and are placed by transform, so a change
   // of sort or mode slides them instead of snapping to a new order.
-  const positions = useMemo(
-    () => new Map(sorted.map((r, i) => [r.category, i])),
-    [sorted]
-  );
+  const positions = useMemo(() => new Map(sorted.map((r, i) => [r.category, i])), [sorted]);
   const stable = useMemo(
     () => [...sorted].sort((a, b) => a.category.localeCompare(b.category)),
     [sorted]
@@ -143,37 +101,37 @@ export default function CategoryComparisonChart({ rows }: { rows: ComparisonRow[
 
   if (rows.length === 0) return null;
 
-  const format = (value: number | undefined, budget: number | undefined) => {
-    if (value == null || value === 0) return "—";
+  const format = (row: ComparisonRow, key: SeriesKey) => {
+    const value = row[key];
+    if (value === undefined) return "—";
     if (mode === "nominal") return currency0.format(value);
-    if (!budget) return "—";
-    return `${Math.round((value / budget) * 100)}%`;
+    return `${Math.round((value / row.monthlyBudget!) * 100)}%`;
   };
 
   const active = sorted.find((r) => r.category === hovered) ?? null;
   const hiddenCount = rows.length - sorted.length;
 
   return (
-    <div className="rounded-2xl bg-white p-6 shadow-sm">
-      <div className="mb-6 flex flex-wrap items-center gap-x-6 gap-y-3">
-        <h3 className="text-xl font-bold text-zinc-900">Category Comparison</h3>
+    <div>
+      <div className="mb-8 flex flex-wrap items-center gap-x-4 gap-y-3">
+        <h3 className="text-3xl font-bold text-foreground lg:text-4xl">Category Comparison</h3>
 
         <div className="flex flex-wrap items-center gap-4">
           {SERIES.map((s) => (
-            <span key={s.key} className="flex items-center gap-1.5 text-xs text-zinc-600">
-              <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: s.color }} />
+            <span key={s.key} className="flex items-center gap-2 text-sm font-bold text-foreground">
+              <span className="h-5 w-5" style={{ backgroundColor: s.color }} />
               {s.label}
             </span>
           ))}
         </div>
 
         <div className="ml-auto flex items-center gap-3">
-          <label className="flex items-center gap-2 text-xs text-zinc-500">
+          <label className="flex items-center gap-2 text-sm font-bold text-zinc-600">
             Sort
             <select
               value={sortKey}
               onChange={(e) => setSortKey(e.target.value as SortKey)}
-              className="rounded-lg border border-zinc-300 px-2 py-1 text-xs text-black"
+              className="rounded-lg border border-zinc-400 px-2 py-1 text-sm text-foreground"
             >
               {SORTS.map((s) => (
                 <option key={s.key} value={s.key}>
@@ -201,17 +159,11 @@ export default function CategoryComparisonChart({ rows }: { rows: ComparisonRow[
         </div>
       </div>
 
-      <div className="overflow-x-auto pb-1">
-        <div
-          className="relative h-72"
-          style={{ width: Math.max(sorted.length * (COLUMN_W + COLUMN_GAP) - COLUMN_GAP, 0) }}
-        >
+      <div className="overflow-x-auto pb-2">
+        <div className="relative h-80" style={{ minWidth: sorted.length * MIN_COLUMN_W }}>
           {stable.map((row) => {
-            const bars = barsFor(row);
-            const fill = bars[0]?.pct ?? 0;
-            // Rotated labels need roughly 6px per character; when the tallest
-            // bar is too short to hold the name, sit it just above instead.
-            const fitsInside = (fill / 100) * CHART_HEIGHT_PX >= row.label.length * 6.2 + 14;
+            const over = isOverBudget(row);
+            const needsBudget = row.monthlyBudget === undefined;
             const index = positions.get(row.category) ?? 0;
 
             return (
@@ -219,42 +171,47 @@ export default function CategoryComparisonChart({ rows }: { rows: ComparisonRow[
                 key={row.category}
                 onMouseEnter={() => setHovered(row.category)}
                 onMouseLeave={() => setHovered((h) => (h === row.category ? null : h))}
-                onClick={() => modal?.open(row.category, row.label)}
-                title={modal ? `View ${row.label} in detail` : undefined}
-                className={`absolute bottom-0 top-0 left-0 ${modal ? "cursor-pointer" : "cursor-default"}`}
+                className="absolute inset-y-0 left-0 flex flex-col focus-within:z-10 hover:z-20"
                 style={{
-                  width: COLUMN_W,
-                  transform: `translateX(${index * (COLUMN_W + COLUMN_GAP)}px)`,
-                  transition: SLIDE,
+                  width: `${100 / sorted.length}%`,
+                  transform: `translateX(${index * 100}%)`,
+                  transition: `transform ${EASE}, width ${EASE}`,
                 }}
               >
-                {bars.map((bar, i) => (
-                  <div
-                    key={bar.key}
-                    className="absolute bottom-0 w-full rounded-lg"
-                    style={{
-                      height: `${bar.pct}%`,
-                      backgroundColor: bar.color,
-                      transition: SLIDE,
-                      // Shorter bars sit in front — cast onto the taller bar behind
-                      boxShadow: i > 0 ? "0 -3px 9px rgba(10, 35, 40, 0.5)" : undefined,
-                    }}
+                <button
+                  onClick={() => modal?.open(row.category, row.label)}
+                  disabled={!modal}
+                  onFocus={() => setHovered(row.category)}
+                  onBlur={() => setHovered(null)}
+                  aria-label={`${row.label}: ${SERIES.map((s) => `${s.label} ${format(row, s.key)}`).join(", ")}${over ? ", over budget" : ""}`}
+                  className="flex min-h-0 flex-1 flex-col rounded-xl px-1 transition-colors enabled:cursor-pointer enabled:hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-thyme-700"
+                >
+                  {/* Top padding keeps room for the "!" over a full-height bar */}
+                  <span className="flex min-h-0 w-full flex-1 items-end justify-center gap-[3px] pt-9">
+                    {SERIES.filter((s) => row[s.key] !== undefined).map((s) => (
+                      <span
+                        key={s.key}
+                        className="w-[15px] rounded-[10px] shadow-[inset_0_0_15px_rgba(0,0,0,0.25)]"
+                        style={{
+                          height: `${barHeight(row, row[s.key]!)}%`,
+                          backgroundColor: over ? s.over : s.color,
+                          transition: `height ${EASE}`,
+                        }}
+                      />
+                    ))}
+                  </span>
+                  <span className="mt-2 flex h-11 w-full items-start justify-center text-center text-sm font-bold leading-tight text-[#606060] dark:text-zinc-600">
+                    <span className="line-clamp-2">{row.label}</span>
+                  </span>
+                </button>
+                {needsBudget && (
+                  <NeedsBudget
+                    // Sits just above the taller of the two bars
+                    bottom={`calc(3.25rem + (100% - 5.5rem) * ${
+                      Math.max(barHeight(row, row.thisMonth), barHeight(row, row.monthlyAverage)) / 100
+                    } + 6px)`}
+                    alignRight={index > sorted.length / 2}
                   />
-                ))}
-                {fitsInside ? (
-                  <span
-                    className="absolute bottom-0 left-0 right-0 flex items-center justify-center rotate-180 whitespace-nowrap text-[11px] font-bold text-white [text-shadow:0_2px_4px_rgba(0,0,0,0.5)] [writing-mode:vertical-rl]"
-                    style={{ height: `${fill}%`, transition: SLIDE }}
-                  >
-                    {row.label}
-                  </span>
-                ) : (
-                  <span
-                    className="absolute left-0 right-0 flex justify-center rotate-180 whitespace-nowrap text-[11px] font-bold text-zinc-500 [writing-mode:vertical-rl]"
-                    style={{ bottom: `calc(${fill}% + 6px)`, transition: SLIDE }}
-                  >
-                    {row.label}
-                  </span>
                 )}
               </div>
             );
@@ -262,26 +219,53 @@ export default function CategoryComparisonChart({ rows }: { rows: ComparisonRow[
         </div>
       </div>
 
-      {active ? (
-        <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-zinc-100 pt-3 text-sm">
-          <span className="font-bold text-zinc-900">{active.label}</span>
-          {SERIES.map((s) => (
-            <span key={s.key} className="flex items-center gap-1.5 text-zinc-600">
-              <span className="h-2 w-2 rounded-sm" style={{ backgroundColor: s.color }} />
-              {s.label}
-              <span className="font-bold text-zinc-900">
-                {format(active[s.key], active.monthlyBudget)}
+      <div className="mt-3 flex min-h-8 flex-wrap items-center gap-x-6 gap-y-1 text-sm">
+        {active ? (
+          <>
+            <span className="font-bold text-zinc-900">{active.label}</span>
+            {SERIES.map((s) => (
+              <span key={s.key} className="flex items-center gap-1.5 text-zinc-600">
+                <span
+                  className="h-2.5 w-2.5 rounded-sm"
+                  style={{ backgroundColor: isOverBudget(active) ? s.over : s.color }}
+                />
+                {s.label}
+                <span className="font-bold text-zinc-900">{format(active, s.key)}</span>
               </span>
-            </span>
-          ))}
-        </div>
-      ) : (
-        <p className="mt-4 border-t border-zinc-100 pt-3 text-sm text-zinc-400">
-          Hover a category to see its {mode === "nominal" ? "amounts" : "percent of budget"}.
-          {hiddenCount > 0 &&
-            ` ${hiddenCount} ${hiddenCount === 1 ? "category has" : "categories have"} no budget and can't be shown as a percent.`}
-        </p>
-      )}
+            ))}
+          </>
+        ) : (
+          <p className="text-zinc-500">
+            Hover a category to see its {mode === "nominal" ? "amounts" : "percent of budget"}. Red
+            means it&apos;s over budget this month.
+            {hiddenCount > 0 &&
+              ` ${hiddenCount} ${hiddenCount === 1 ? "category has" : "categories have"} no budget and can't be shown as a percent.`}
+          </p>
+        )}
+      </div>
     </div>
+  );
+}
+
+/** The red "!" over a category that hasn't been given a budget. */
+function NeedsBudget({ bottom, alignRight }: { bottom: string; alignRight: boolean }) {
+  return (
+    <span
+      tabIndex={0}
+      role="img"
+      aria-label="This item needs to be given a budget"
+      className="group absolute left-1/2 z-10 flex h-6 w-6 -translate-x-1/2 cursor-help items-center justify-center rounded-full bg-red-600 text-sm font-extrabold leading-none text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thyme-700 focus-visible:ring-offset-1"
+      style={{ bottom, transition: `bottom ${EASE}` }}
+    >
+      !
+      <span
+        aria-hidden="true"
+        className={`pointer-events-none absolute top-0 hidden whitespace-nowrap rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-bold text-surface shadow-md group-hover:block group-focus:block ${
+          alignRight ? "right-8" : "left-8"
+        }`}
+      >
+        This item needs to be given a budget
+      </span>
+    </span>
   );
 }

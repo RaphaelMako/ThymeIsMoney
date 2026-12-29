@@ -1,35 +1,37 @@
-import { db } from "./db";
-import { loadSpending } from "./spending";
-
+import { categoryPath, loadBudgetPage } from "./budgetPage";
+import { hasBudget, nodeBudget, type CategoryNode } from "./categories";
 import type { CategoryTxn } from "./categoryDetail";
+import { loadSpending } from "./spending";
 
 /** Everything the category detail modal needs, for any page that mounts it. */
 export async function loadCategoryPayload(userId: string): Promise<{
   transactions: CategoryTxn[];
+  /** Category id -> this month's budget. Categories without one are left out. */
   budgets: Record<string, number>;
   monthlyIncome: number | null;
 }> {
-  const [txns, profile] = await Promise.all([
+  const [spending, budget] = await Promise.all([
     loadSpending(userId),
-    db.budgetProfile.findFirst({
-      where: { userId, isActive: true },
-      include: { budgetCategories: { include: { category: true } } },
-    }),
+    loadBudgetPage(userId, new Date().toISOString().slice(0, 10)),
   ]);
 
   const budgets: Record<string, number> = {};
-  for (const bc of profile?.budgetCategories ?? []) {
-    const key = bc.category.plaidPrimary;
-    if (key) budgets[key] = (budgets[key] ?? 0) + Number(bc.monthlyLimit);
-  }
+  const collect = (nodes: CategoryNode[]) => {
+    for (const node of nodes) {
+      if (hasBudget(node)) budgets[node.id] = Math.max(nodeBudget(node), 0);
+      collect(node.children);
+    }
+  };
+  collect([...budget.nodes, ...budget.unplaced]);
 
   return {
-    transactions: txns.flatMap((t) =>
-      t.primary
-        ? [{ id: t.id, name: t.name, date: t.date, amount: t.amount, category: t.primary }]
-        : []
-    ),
+    transactions: spending.flatMap((t) => {
+      const categories = categoryPath(budget.index, t.detail);
+      return categories.length > 0
+        ? [{ id: t.id, name: t.name, date: t.date, amount: t.amount, categories }]
+        : [];
+    }),
     budgets,
-    monthlyIncome: profile?.monthlyIncome != null ? Number(profile.monthlyIncome) : null,
+    monthlyIncome: budget.profile?.monthlyIncome || null,
   };
 }

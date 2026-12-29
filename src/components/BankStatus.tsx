@@ -42,7 +42,7 @@ export default function BankStatus() {
   return (
     <div
       role="status"
-      className="fixed inset-x-4 bottom-4 z-30 mx-auto flex max-w-2xl items-start gap-3 rounded-2xl border border-zinc-200 bg-white p-4 shadow-xl"
+      className="fixed inset-x-4 bottom-4 z-30 mx-auto flex max-w-2xl items-start gap-3 rounded-2xl border border-zinc-200 bg-surface p-4 shadow-xl"
     >
       <ul className="flex min-w-0 flex-1 flex-col gap-3">
         {problems.map((p) => (

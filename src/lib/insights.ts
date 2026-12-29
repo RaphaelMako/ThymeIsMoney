@@ -12,8 +12,12 @@ const NON_SPEND_CATEGORIES = new Set(["TRANSFER_IN", "TRANSFER_OUT", "LOAN_PAYME
 
 /** Expects entries from `loadSpending`, where a negative amount is a refund. */
 export function isSpend(txn: SpendTxn): boolean {
-  return txn.amount !== 0 && !NON_SPEND_CATEGORIES.has(txn.category ?? "");
+  return txn.amount !== 0 && isSpendCategory(txn.category);
 }
+
+/** False for transfers and loan payments. */
+export const isSpendCategory = (primary: string | null): boolean =>
+  !NON_SPEND_CATEGORIES.has(primary ?? "");
 
 export function prettyCategory(raw: string): string {
   return raw
@@ -84,42 +88,12 @@ export function weeklySpendComparison(txns: SpendTxn[], today: string): WeeklyCo
 }
 
 export type CategoryRow = {
+  /** The user's own category id. */
   category: string;
   label: string;
   thisMonth: number;
   monthlyAverage: number;
 };
-
-/** Per-category spend this calendar month vs the average of prior months. */
-export function categoryComparison(txns: SpendTxn[], today: string): CategoryRow[] {
-  const spend = txns.filter((t) => isSpend(t) && t.category);
-  const thisMonth = today.slice(0, 7);
-
-  const priorMonths = new Set<string>();
-  for (const t of spend) {
-    const month = t.date.slice(0, 7);
-    if (month < thisMonth) priorMonths.add(month);
-  }
-
-  const totals = new Map<string, { thisMonth: number; prior: number }>();
-  for (const t of spend) {
-    const entry = totals.get(t.category!) ?? { thisMonth: 0, prior: 0 };
-    if (t.date.slice(0, 7) === thisMonth) entry.thisMonth += t.amount;
-    else entry.prior += t.amount;
-    totals.set(t.category!, entry);
-  }
-
-  return [...totals.entries()]
-    .map(([category, v]) => ({
-      category,
-      label: prettyCategory(category),
-      thisMonth: Math.round(v.thisMonth * 100) / 100,
-      monthlyAverage:
-        priorMonths.size > 0 ? Math.round((v.prior / priorMonths.size) * 100) / 100 : 0,
-    }))
-    .filter((r) => r.thisMonth > 0 || r.monthlyAverage > 0)
-    .sort((a, b) => b.monthlyAverage - a.monthlyAverage);
-}
 
 export type Bubble = {
   category: string;

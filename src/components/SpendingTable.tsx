@@ -13,7 +13,7 @@ export type SpendingRow = {
   name: string;
   date: string; // pre-formatted
   category: string;
-  /** Raw Plaid primary, used to open the category detail modal. */
+  /** The user's category id, used to open the category detail modal. */
   categoryKey: string | null;
   /** An unlinked refund: money back that lowers its category's spending. */
   isRefund: boolean;
@@ -88,27 +88,27 @@ export default function SpendingTable({
         <table className="w-full text-base">
           <thead>
             <tr className="border-b border-zinc-200 text-left text-sm text-zinc-500">
-              <th className="px-4 py-3 font-medium">Name</th>
-              <th className="px-4 py-3 font-medium">Date</th>
-              <th className="px-4 py-3 font-medium">Category</th>
-              <th className="px-4 py-3 text-right font-medium">Cost</th>
-              <th className="px-4 py-3 font-medium">Description</th>
-              <th className="px-4 py-3 text-center font-medium">Receipts</th>
-              <th className="px-4 py-3 text-right font-medium">Percent of Monthly</th>
-              {credits.length > 0 && <th className="px-4 py-3 font-medium">Repaid or refunded</th>}
+              <th className="px-2.5 py-3 font-medium">Name</th>
+              <th className="px-2.5 py-3 font-medium">Date</th>
+              <th className="px-2.5 py-3 font-medium">Category</th>
+              <th className="px-2.5 py-3 text-right font-medium">Cost</th>
+              <th className="px-2.5 py-3 font-medium">Description</th>
+              <th className="px-2.5 py-3 text-center font-medium">Receipts</th>
+              <th className="whitespace-nowrap px-2.5 py-3 text-right font-medium">% of Month</th>
+              {credits.length > 0 && <th className="px-2.5 py-3 font-medium">Repaid or refunded</th>}
             </tr>
           </thead>
           <tbody>
             {visible.map((row) => (
               <tr key={row.id} className="border-b border-zinc-100 last:border-0">
-                <td className="max-w-48 truncate px-4 py-3 font-medium text-zinc-900">
+                <td className="max-w-48 truncate px-2.5 py-3 font-medium text-zinc-900">
                   {row.name}
                   {row.isRefund && (
                     <span className="ml-2 text-xs font-normal text-good-700">Refund</span>
                   )}
                 </td>
-                <td className="whitespace-nowrap px-4 py-3 text-zinc-500">{row.date}</td>
-                <td className="whitespace-nowrap px-4 py-3 capitalize text-zinc-500">
+                <td className="whitespace-nowrap px-2.5 py-3 text-zinc-500">{row.date}</td>
+                <td className="whitespace-nowrap px-2.5 py-3 capitalize text-zinc-500">
                   {modal && row.categoryKey ? (
                     <button
                       onClick={() => modal.open(row.categoryKey!, row.category)}
@@ -120,7 +120,7 @@ export default function SpendingTable({
                     row.category
                   )}
                 </td>
-                <td className="whitespace-nowrap px-4 py-3 text-right font-medium text-zinc-900">
+                <td className="whitespace-nowrap px-2.5 py-3 text-right font-medium text-zinc-900">
                   {row.grossCost ? (
                     <span title={`${row.grossCost} before money back`}>
                       <span className="mr-1 text-xs font-normal text-zinc-400 line-through">
@@ -132,17 +132,17 @@ export default function SpendingTable({
                     row.cost
                   )}
                 </td>
-                <td className="max-w-56 truncate px-4 py-3 text-zinc-500">
+                <td className="max-w-56 truncate px-2.5 py-3 text-zinc-500">
                   {row.description ?? "—"}
                 </td>
-                <td className="px-4 py-3 text-center text-zinc-500">
+                <td className="px-2.5 py-3 text-center text-zinc-500">
                   {row.receipts > 0 ? row.receipts : "—"}
                 </td>
-                <td className="px-4 py-3 text-right text-zinc-500">
+                <td className="px-2.5 py-3 text-right text-zinc-500">
                   {row.percentOfMonthly != null ? `${row.percentOfMonthly.toFixed(1)}%` : "—"}
                 </td>
                 {credits.length > 0 && (
-                  <td className="px-4 py-3 text-sm">
+                  <td className="px-2.5 py-3 text-sm">
                     {row.offsets.map((o) => (
                       <span key={o.id} className="mr-2 whitespace-nowrap text-zinc-500">
                         {o.label}
@@ -163,7 +163,7 @@ export default function SpendingTable({
                         disabled={busy}
                         onChange={(e) => e.target.value && attach(row.id, e.target.value)}
                         onBlur={() => setLinking(null)}
-                        className="rounded-lg border border-zinc-300 px-2 py-1 text-xs text-black"
+                        className="rounded-lg border border-zinc-300 px-2 py-1 text-xs text-foreground"
                       >
                         <option value="">Choose a deposit…</option>
                         {credits.map((c) => (

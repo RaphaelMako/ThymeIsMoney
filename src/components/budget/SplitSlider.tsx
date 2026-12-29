@@ -98,15 +98,15 @@ export default function SplitSlider({
   return (
     <div
       ref={trackRef}
-      className="relative flex h-20 w-full select-none overflow-hidden rounded-2xl border-4 border-thyme-950 bg-white"
+      className="relative flex h-20 w-full select-none overflow-hidden rounded-2xl border-4 border-thyme-950 bg-surface"
     >
       {segments.map((s) => (
         <div
           key={s.key}
-          className="flex items-center justify-center overflow-hidden text-white transition-[width] duration-75"
-          style={{ width: `${s.value * 100}%`, backgroundColor: s.color }}
+          className="flex items-center justify-center overflow-hidden transition-[width] duration-75"
+          style={{ width: `${s.value * 100}%`, backgroundColor: s.color, color: s.ink }}
         >
-          <span className="truncate px-2 text-center text-sm font-bold [text-shadow:0_1px_3px_rgba(0,0,0,0.4)]">
+          <span className="truncate px-2 text-center text-base font-bold">
             {s.label} —{" "}
             {showAmounts ? currency.format(income * s.value) : `${Math.round(s.value * 100)}%`}
           </span>

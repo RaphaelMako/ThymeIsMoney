@@ -1,5 +1,6 @@
 "use client";
 
+import { SECTION_TITLE } from "../ui/sectionTitle";
 import { useCallback, useSyncExternalStore } from "react";
 import { Cell, Pie, PieChart, ResponsiveContainer } from "recharts";
 import { GROUP_META } from "@/lib/theme";
@@ -45,7 +46,7 @@ export default function BudgetTypeCard({ split }: { split: Split }) {
   return (
     <section>
       <div className="mb-5 flex flex-wrap items-center gap-4">
-        <h2 className="text-4xl font-bold text-thyme-900">Budget Type: 50/30/20 Split</h2>
+        <h2 className={SECTION_TITLE}>Budget Type: 50/30/20 Split</h2>
         <button
           title="Other budget formats are coming — 50/30/20 is the only one for now"
           disabled
@@ -84,7 +85,7 @@ export default function BudgetTypeCard({ split }: { split: Split }) {
                     isAnimationActive={false}
                     labelLine={false}
                     // Place each label at the middle of its own ring segment
-                    label={({ cx, cy, midAngle, innerRadius, outerRadius, value }) => {
+                    label={({ cx, cy, midAngle, innerRadius, outerRadius, value, index }) => {
                       const radius =
                         Number(innerRadius) + (Number(outerRadius) - Number(innerRadius)) / 2;
                       const rad = -Number(midAngle) * (Math.PI / 180);
@@ -92,8 +93,8 @@ export default function BudgetTypeCard({ split }: { split: Split }) {
                         <text
                           x={Number(cx) + radius * Math.cos(rad)}
                           y={Number(cy) + radius * Math.sin(rad)}
-                          fill="#ffffff"
-                          fontSize={15}
+                          fill={data[index ?? 0].ink}
+                          fontSize={17}
                           fontWeight={700}
                           textAnchor="middle"
                           dominantBaseline="central"

@@ -53,7 +53,7 @@ export default function ModalShell({
         aria-modal="true"
         aria-label={label}
         onClick={(e) => e.stopPropagation()}
-        className={`relative w-full overflow-hidden rounded-3xl bg-white shadow-2xl outline-none ${panelClassName}`}
+        className={`relative w-full overflow-hidden rounded-3xl bg-surface shadow-2xl outline-none ${panelClassName}`}
       >
         <button
           onClick={onClose}

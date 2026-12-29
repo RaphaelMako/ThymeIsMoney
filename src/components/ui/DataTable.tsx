@@ -47,7 +47,7 @@ export default function DataTable<Row>({
             ))}
           </colgroup>
         )}
-        <thead className={stickyHeader ? "sticky top-0 bg-white" : undefined}>
+        <thead className={stickyHeader ? "sticky top-0 bg-surface" : undefined}>
           <tr className="border-b border-zinc-200 text-left text-xs text-zinc-500">
             {columns.map((c) => (
               <th

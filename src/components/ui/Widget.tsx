@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import ModalShell from "./ModalShell";
+import { SECTION_TITLE } from "./sectionTitle";
 
 /**
- * A card that knows it has a bigger self.
+ * A section that knows it has a bigger self.
  *
  * `children` is the compact view that sits on the page. `expanded` is the
  * full-size version, shown over `ModalShell` when the expand control is used.
@@ -12,12 +13,12 @@ import ModalShell from "./ModalShell";
  * called until the widget is actually opened.
  *
  * The expand control is an explicit button rather than a click anywhere on the
- * card, because most compact views already contain things worth clicking:
+ * section, because most compact views already contain things worth clicking:
  * chart segments, category names, their own toggles.
  */
 export default function Widget({
   title,
-  subtitle,
+  controls,
   actions,
   expanded,
   expandLabel,
@@ -25,8 +26,9 @@ export default function Widget({
   children,
 }: {
   title: string;
-  subtitle?: React.ReactNode;
-  /** Controls belonging to the compact view — a view switcher, a link. */
+  /** Sits beside the title — view switchers. */
+  controls?: React.ReactNode;
+  /** Pushed to the far side of the title — a link, a button. */
   actions?: React.ReactNode;
   /** The full-size view. A function defers building it until it's opened. */
   expanded?: React.ReactNode | (() => React.ReactNode);
@@ -41,11 +43,11 @@ export default function Widget({
 
   return (
     <>
-      <section className={`rounded-2xl bg-white p-6 shadow-sm ${className}`}>
-        <header className="mb-4 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <h3 className="text-xl font-bold text-zinc-900">{title}</h3>
-          {subtitle && <p className="text-sm text-zinc-500">{subtitle}</p>}
-          <div className="ml-auto flex items-center gap-2 self-center">
+      <section className={className}>
+        <header className="mb-6 flex flex-wrap items-center gap-x-8 gap-y-3">
+          <h2 className={SECTION_TITLE}>{title}</h2>
+          {controls}
+          <div className="ml-auto flex items-center gap-2">
             {actions}
             {canExpand && (
               <button

@@ -1,5 +1,6 @@
 "use client";
 
+import { SECTION_TITLE } from "../ui/sectionTitle";
 import { useMemo, useState } from "react";
 import {
   Line,
@@ -12,7 +13,7 @@ import {
 } from "recharts";
 import { monthLabelShort } from "@/lib/format";
 import type { BudgetGroupKey } from "@/lib/categories";
-import { CHART, GROUP_META, SERIES_PALETTE } from "@/lib/theme";
+import { GROUP_META, SERIES_PALETTE, axisLine, axisTick, tooltipStyle } from "@/lib/theme";
 import { buildInsights, type FlatCategory } from "@/lib/budgetInsights";
 
 type RangeKey = "6m" | "ytd" | "1y" | "all";
@@ -118,7 +119,7 @@ export default function BudgetVisualizer({
 
   return (
     <section>
-      <h2 className="mb-5 text-4xl font-bold text-thyme-900">Budget Visualizer</h2>
+      <h2 className={`mb-5 ${SECTION_TITLE}`}>Budget Visualizer</h2>
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {RANGES.map((r) => (
@@ -167,14 +168,14 @@ export default function BudgetVisualizer({
             <LineChart data={data} margin={{ top: 12, right: 20, bottom: 4, left: 4 }}>
               <XAxis
                 dataKey="label"
-                tick={{ fontSize: 10, fill: "#71717a" }}
-                axisLine={{ stroke: "#d4d4d8" }}
+                tick={axisTick}
+                axisLine={axisLine}
                 tickLine={false}
                 minTickGap={8}
               />
               <YAxis
-                tick={{ fontSize: 10, fill: "#71717a" }}
-                axisLine={{ stroke: "#d4d4d8" }}
+                tick={axisTick}
+                axisLine={axisLine}
                 tickLine={false}
                 tickFormatter={(v) => `${v}%`}
                 width={52}
@@ -182,15 +183,15 @@ export default function BudgetVisualizer({
                 ticks={yTicks}
               />
               <Tooltip
-                contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid #e4e4e7" }}
+                contentStyle={tooltipStyle}
                 formatter={(value, name) => [
                   `${Number(value).toFixed(0)}% of budget`,
                   active.find((c) => c.id === name)?.name ?? String(name),
                 ]}
               />
-              <ReferenceLine y={50} stroke="#d4d4d8" strokeDasharray="4 4" strokeWidth={1.5} />
-              <ReferenceLine y={150} stroke="#d4d4d8" strokeDasharray="4 4" strokeWidth={1.5} />
-              <ReferenceLine y={100} stroke={CHART.budget} strokeWidth={2} />
+              <ReferenceLine y={50} stroke={axisLine.stroke} strokeDasharray="4 4" strokeWidth={1.5} />
+              <ReferenceLine y={150} stroke={axisLine.stroke} strokeDasharray="4 4" strokeWidth={1.5} />
+              <ReferenceLine y={100} stroke="var(--color-marker)" strokeWidth={2} />
               {active.map((c, i) => (
                 <Line
                   key={c.id}
@@ -209,7 +210,7 @@ export default function BudgetVisualizer({
 
         <div className="flex w-40 shrink-0 flex-col justify-center gap-2">
           <span className="flex items-center gap-2 text-xs font-bold text-zinc-700">
-            <span className="h-0.5 w-4 shrink-0 rounded" style={{ backgroundColor: CHART.budget }} />
+            <span className="h-0.5 w-4 shrink-0 rounded" style={{ backgroundColor: "var(--color-marker)" }} />
             Budget (100%)
           </span>
           {active.map((c, i) => (

@@ -35,7 +35,20 @@ generated client and will otherwise query dropped columns.
   early. Month keys are `YYYY-MM` strings throughout.
 - **Averages divide by the observation window** (all months with any activity),
   not just months a category appears in. Changing this desyncs figures between
-  the dashboard, the budget page and the category modal.
+  the dashboard, the budget page and the category modal. In a category's first
+  month the average is that month's own spending.
+- **The dashboard uses the user's own categories, groups and split**, through
+  `loadBudgetPage()`. Don't group its figures by Plaid's primary category.
+- **Text sizes `xs` to `xl` are 2px above Tailwind's defaults**, set in
+  `globals.css`. Section headings use `SECTION_TITLE`.
+- **Group colours differ by page on purpose:** `DASHBOARD_GROUP_COLORS` on the
+  dashboard, `GROUP_META` everywhere else, both from the Figma design.
+- **Dark mode is `data-theme` on `<html>`**, set by `src/lib/colorMode.ts`. It
+  works by overriding the colour variables in `globals.css`, with the grey scale
+  flipped, so most components need no `dark:` classes. Use `bg-background` for a
+  page, `bg-surface` for anything raised off it and `text-foreground` for black
+  text, never `bg-white` or `text-black`. Chart and inline colours go through
+  `src/lib/theme.ts`; don't write hexes in components.
 - **Spending figures come from `loadSpending()`** in `src/lib/spending.ts`, which
   nets off refunds and repayments and skips double-counted card payments. Don't
   sum `Transaction.amount` directly.
@@ -66,6 +79,7 @@ generated client and will otherwise query dropped columns.
 
 | Area | Files |
 | --- | --- |
+| Category comparison figures | `src/lib/comparison.ts` |
 | Budget page data | `src/lib/budgetPage.ts` |
 | What counts as spending | `src/lib/spending.ts`, `src/lib/refunds.ts` |
 | Rollover maths | `src/lib/rollover.ts` (pure, unit-testable) |
@@ -73,6 +87,13 @@ generated client and will otherwise query dropped columns.
 | Category modal | `src/components/CategoryModal.tsx`, `CategoryViews.tsx` |
 | Budget UI | `src/components/budget/` |
 | Plaid sync | `src/app/api/plaid/sync/route.ts` |
+
+## To do
+
+- Make the red "!" in Category Comparison clickable: it should open the budget
+  setup page so the category can be given a budget. The setup page already takes
+  `?tab=amounts&category=<id>`; the marker is `NeedsBudget` in
+  `CategoryComparisonChart.tsx`.
 
 ## Known gaps
 

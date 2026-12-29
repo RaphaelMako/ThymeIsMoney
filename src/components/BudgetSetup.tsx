@@ -7,7 +7,7 @@ export default function BudgetSetup({ suggestedIncome }: { suggestedIncome: numb
   const shell = useAppShell();
 
   return (
-    <div className="rounded-2xl bg-white p-6 shadow-sm">
+    <div>
       <p className="mb-1 text-lg font-bold text-zinc-900">Set up your budget</p>
       <p className="mb-5 max-w-2xl text-base text-zinc-500">
         A 50/30/20 budget splits your monthly take-home pay into needs, wants and savings. Thyme

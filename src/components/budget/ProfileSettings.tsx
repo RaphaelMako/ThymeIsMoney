@@ -56,7 +56,7 @@ export default function ProfileSettings({
   }
 
   return (
-    <section className="rounded-2xl bg-white p-6 shadow-sm">
+    <section className="rounded-2xl bg-surface p-6 shadow-sm">
       <h3 className="text-xl font-bold text-zinc-900">Unplanned income</h3>
       <p className="mt-1 max-w-3xl text-sm text-zinc-500">
         Anything Thyme sees arriving beyond your declared take-home pay — a gift, a tax refund, a
@@ -90,7 +90,7 @@ export default function ProfileSettings({
               if (e.target.value) save("CATEGORY", e.target.value);
             }}
             disabled={busy}
-            className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-bold text-black"
+            className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-bold text-foreground"
           >
             <option value="">Choose a category…</option>
             {options.map((c) => (

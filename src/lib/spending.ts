@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { db } from "./db";
 import { budgetedTransactionsWhere } from "./budgetScope";
 import { round2 } from "./categories";
@@ -80,9 +81,10 @@ export function netSpending(transactions: SpendingInput[], cardInBudget: boolean
 /**
  * Every entry that counts toward spending, newest first, from the accounts
  * included in the budget. All budget and spending figures should come from
- * here so they agree on what "spent" means.
+ * here so they agree on what "spent" means. Cached for the length of one page
+ * render, because several loaders on a page need it.
  */
-export async function loadSpending(userId: string): Promise<SpendingEntry[]> {
+export const loadSpending = cache(async (userId: string): Promise<SpendingEntry[]> => {
   const [cards, transactions] = await Promise.all([
     db.bankAccount.count({
       where: { plaidItem: { userId }, type: "credit", includedInBudget: true },
@@ -105,7 +107,7 @@ export async function loadSpending(userId: string): Promise<SpendingEntry[]> {
   ]);
 
   return netSpending(transactions, cards > 0);
-}
+});
 
 /** Link refunds that aren't linked yet to the purchases they reverse. */
 export async function linkRefunds(userId: string): Promise<number> {

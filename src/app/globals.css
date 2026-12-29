@@ -1,14 +1,30 @@
 @import "tailwindcss";
 
+/* Dark mode is the data-theme attribute on <html>, set by lib/colorMode.ts */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 :root {
-  --background: #fafafa;
-  --foreground: #171717;
+  --background: #ffffff;
+  --foreground: #000000;
+  /* Anything raised off the page: dialogs, menus, tooltips */
+  --surface: #ffffff;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
   --font-sans: var(--font-zain);
+}
+
+/* Not `inline`: these have to stay variables so dark mode can override them */
+@theme {
+  /* Zain runs small, so the everyday sizes sit 2px above Tailwind's own */
+  --text-xs: 0.875rem;
+  --text-sm: 1rem;
+  --text-base: 1.125rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.375rem;
 
   /* Thyme brand palette, anchored on #396E77 */
   --color-thyme-50: #eef4f5;
@@ -19,7 +35,7 @@
   --color-thyme-700: #427680;
   --color-thyme-800: #396e77;
   --color-thyme-900: #396e77;
-  --color-thyme-950: #234249;
+  --color-thyme-950: #1b4c54;
 
   /* Muted accents, used instead of Tailwind's saturated green/red */
   --color-good-100: #e7efe1;
@@ -28,6 +44,116 @@
   --color-bad-100: #f3e3e4;
   --color-bad-600: #a8565c;
   --color-bad-700: #8f464c;
+
+  /* The dashboard's overspending line, from the Figma design */
+  --color-over: #be0000;
+  --color-under: #0f9600;
+
+  /* Budget markers drawn across a bar */
+  --color-marker: #1b4c54;
+
+  /*
+   * Fills, kept apart from the text colours above. In dark mode teal text has
+   * to get lighter while a teal button with white text has to stay dark.
+   */
+  --background-color-thyme-50: #eef4f5;
+  --background-color-thyme-100: #dbe8ea;
+  --background-color-thyme-200: #b7d0d4;
+  --background-color-thyme-700: #427680;
+  --background-color-thyme-800: #396e77;
+  --background-color-thyme-900: #396e77;
+  --background-color-thyme-950: #1b4c54;
+  --background-color-red-600: #dc2626;
+}
+
+/* Colours used by charts and inline styles, through lib/theme.ts */
+:root {
+  color-scheme: light;
+  --chart-spend: #85c3ce;
+  --chart-average: #396e77;
+  --chart-budget: #1b4c54;
+  --chart-total-spent: #8fbf7f;
+  --chart-total-budget: #1e5b33;
+  --chart-over-spend: #ff5f56;
+  --chart-over-average: #ac4e42;
+  --chart-over-budget: #a60003;
+  --dash-needs: #19474e;
+  --dash-wants: #376a72;
+  --dash-savings: #80bbc6;
+  --dash-other: #a1a1aa;
+  --series-plum: #7c3f4e;
+  --heat-empty: #f4f4f5;
+  --line-usual: #a7d3a6;
+  --line-current: #1e3a5f;
+  --hero-glow: #166767;
+}
+
+/*
+ * Dark mode: the same teals on a deep teal-black. The grey scale is flipped, so
+ * `text-zinc-900` is always the strongest text and `bg-zinc-50` the faintest
+ * fill, and most components need no `dark:` classes.
+ */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #0e1a1d;
+  --foreground: #f2f7f7;
+  --surface: #182b30;
+
+  --color-zinc-50: #122125;
+  --color-zinc-100: #21373d;
+  --color-zinc-200: #2c464d;
+  --color-zinc-300: #3b5860;
+  --color-zinc-400: #8ba2a7;
+  --color-zinc-500: #a0b4b8;
+  --color-zinc-600: #b6c6c9;
+  --color-zinc-700: #cbd8da;
+  --color-zinc-800: #dfe8e9;
+  --color-zinc-900: #edf3f3;
+
+  --color-thyme-600: #b9dfe5;
+  --color-thyme-700: #8cc3cc;
+  --color-thyme-800: #8cc3cc;
+  --color-thyme-900: #9bcdd5;
+  --color-thyme-950: #a9d6dd;
+  --background-color-thyme-50: #1c3338;
+  --background-color-thyme-100: #24444b;
+  --background-color-thyme-200: #2f565e;
+  --background-color-thyme-900: #1d434b;
+
+  --color-good-600: #8fb877;
+  --color-good-700: #a3c98c;
+  --color-bad-600: #e39499;
+  --color-bad-700: #eeb0b3;
+  --color-over: #ff8a82;
+  --color-under: #8fd07f;
+  --color-red-600: #ff8a82;
+  --color-red-700: #ff8a82;
+  --color-green-700: #8fd07f;
+  --color-marker: #f2f7f7;
+
+  --color-amber-50: #2b2614;
+  --color-amber-800: #e5c67d;
+  --color-amber-900: #f3dca4;
+
+  --chart-average: #5597a3;
+  --chart-budget: #30707b;
+  --chart-total-budget: #2f7a49;
+  --chart-over-spend: #ff8f87;
+  --chart-over-average: #d4685a;
+  --chart-over-budget: #b8302a;
+  --dash-needs: #30707b;
+  --dash-wants: #5597a3;
+  --dash-savings: #9ad2dc;
+  --dash-other: #6f8287;
+  --series-plum: #c07a8c;
+  --heat-empty: #21373d;
+  --line-current: #85c3ce;
+  --hero-glow: #17595c;
+}
+
+/* Focus rings leave a gap in the page colour rather than white */
+[data-theme="dark"] * {
+  --tw-ring-offset-color: var(--background);
 }
 
 body {
@@ -38,7 +164,7 @@ body {
 
 /*
  * The line plus the gradient region below it act as one shape casting a
- * shadow up onto the #396E77 header. The filter renders only the outer
+ * shadow up onto the header. The filter renders only the outer
  * shadow of that shape (see #heroLineShadow in BalanceHero).
  */
 .hero-chart .hero-shadow-area .recharts-area-area {

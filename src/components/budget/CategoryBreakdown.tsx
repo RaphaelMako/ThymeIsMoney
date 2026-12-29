@@ -1,5 +1,6 @@
 "use client";
 
+import { SECTION_TITLE } from "../ui/sectionTitle";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -25,7 +26,7 @@ export default function CategoryBreakdown({
 }) {
   return (
     <section>
-      <h2 className="mb-6 text-4xl font-bold text-thyme-900">Category Breakdown</h2>
+      <h2 className={`mb-6 ${SECTION_TITLE}`}>Category Breakdown</h2>
       <div className="flex flex-col gap-10">
         {GROUP_META.map((g) => (
           <GroupTable
@@ -224,7 +225,7 @@ function Ring({ pct, good }: { pct: number; good: boolean }) {
 
   return (
     <svg viewBox="0 0 20 20" className="h-5 w-5 -rotate-90">
-      <circle cx="10" cy="10" r={radius} fill="none" stroke="#e4e4e7" strokeWidth="3" />
+      <circle cx="10" cy="10" r={radius} fill="none" stroke="var(--color-zinc-200)" strokeWidth="3" />
       <circle
         cx="10"
         cy="10"

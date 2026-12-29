@@ -10,6 +10,7 @@ import { GROUP_META } from "@/lib/theme";
 import Button from "./ui/Button";
 import ModalShell from "./ui/ModalShell";
 import BankStatus from "./BankStatus";
+import ColorModeSwitch from "./ColorModeSwitch";
 
 type Ctx = { openBudget: () => void };
 const AppShellContext = createContext<Ctx | null>(null);
@@ -98,8 +99,8 @@ function Sidebar({
       <nav
         aria-label="Main"
         aria-hidden={!open}
-        className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col bg-white shadow-2xl transition-transform duration-300 ease-out ${
-          open ? "translate-x-0" : "-translate-x-full"
+        className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col bg-surface transition-transform duration-300 ease-out ${
+          open ? "translate-x-0 shadow-2xl" : "-translate-x-full"
         }`}
       >
         <div className="flex items-center justify-between px-6 py-6">
@@ -132,6 +133,10 @@ function Sidebar({
         </div>
 
         <div className="px-3 pb-6">
+          <div className="mb-3 flex items-center justify-between px-4" inert={!open}>
+            <span className="text-base font-bold text-thyme-900">Theme</span>
+            <ColorModeSwitch />
+          </div>
           <button
             onClick={() => signOut({ redirectTo: "/login" })}
             disabled={!open}
@@ -208,7 +213,7 @@ function BudgetEditor({
                 placeholder="0.00"
                 value={income}
                 onChange={(e) => setIncome(e.target.value)}
-                className="w-full rounded-xl border border-zinc-300 py-3 pl-9 pr-4 text-lg text-black placeholder-zinc-400 focus:border-thyme-700 focus:outline-none"
+                className="w-full rounded-xl border border-zinc-300 py-3 pl-9 pr-4 text-lg text-foreground placeholder-zinc-400 focus:border-thyme-700 focus:outline-none"
               />
             </div>
           </label>

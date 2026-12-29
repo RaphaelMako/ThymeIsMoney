@@ -101,7 +101,7 @@ function CategoryModal({
   const categoryTxns = useMemo(
     () =>
       transactions
-        .filter((t) => t.category === target.category)
+        .filter((t) => t.categories.includes(target.category))
         .sort((a, b) => (a.date < b.date ? 1 : -1)),
     [transactions, target.category]
   );
@@ -130,7 +130,13 @@ function CategoryModal({
     [transactions, currentMonth]
   );
 
-  const monthlyAverage = priorMonthlyAverage(categoryTxns, currentMonth, priorMonthKeys.length);
+  // In a category's first month there's nothing to average, so it matches this
+  // month's spending, as it does in the Category Comparison chart.
+  const isNew = !categoryTxns.some((t) => t.date < `${currentMonth}-01`);
+  const monthlyAverage =
+    isNew && range === "month"
+      ? monthTotal(categoryTxns, currentMonth)
+      : priorMonthlyAverage(categoryTxns, currentMonth, priorMonthKeys.length);
   const months = spanMonths.length;
   const rangeSpend =
     range === "month"
