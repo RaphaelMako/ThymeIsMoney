@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { db } from "./db";
 import { budgetedTransactionsWhere } from "./budgetScope";
-import { loadSpending } from "./spending";
+import { loadCategoryRules, loadSpending } from "./spending";
 
 import { groupForPlaidCategory } from "./budget";
 import { detailLabel, round2, type BudgetGroupKey, type CategoryNode } from "./categories";
@@ -29,19 +29,28 @@ export type Windfall = {
   targetLabel: string;
 };
 
-/** Finds the user's own category, and its parents, for a Plaid detailed category. */
+/** Finds the user's own category, and its parents, for a transaction. */
 export type CategoryIndex = {
   byDetail: Record<string, string>;
+  /** Stores the user filed themselves; see `chosenCategory`. */
+  byMerchant: Record<string, string>;
   names: Record<string, string>;
   /** Plaid's broad category, for the categories that came from one. */
   primaries: Record<string, string | null>;
   parents: Record<string, string>;
 };
 
-/** The category a transaction belongs to, followed by the ones it's nested in. */
-export function categoryPath(index: CategoryIndex, detail: string | null): string[] {
+/**
+ * The category a transaction belongs to, followed by the ones it's nested in.
+ * The user's own choice wins over the one Plaid's category maps to.
+ */
+export function categoryPath(
+  index: CategoryIndex,
+  detail: string | null,
+  chosenId: string | null
+): string[] {
   const path: string[] = [];
-  let id: string | undefined = detail ? index.byDetail[detail] : undefined;
+  let id: string | undefined = chosenId ?? (detail ? index.byDetail[detail] : undefined);
   while (id && !path.includes(id)) {
     path.push(id);
     id = index.parents[id];
@@ -149,16 +158,17 @@ export const loadBudgetPage = cache(async (userId: string, todayIso: string): Pr
   const active = profileRows.find((p) => p.isActive) ?? null;
   if (active) await ensureProfileCoversCategories(userId, active.id);
 
-  const [placements, categories, mappings, spending] = await Promise.all([
+  const [placements, categories, mappings, spending, rules] = await Promise.all([
     active
       ? db.budgetCategory.findMany({ where: { budgetProfileId: active.id } })
       : Promise.resolve([]),
     db.category.findMany({ where: { userId }, orderBy: { name: "asc" } }),
     db.categoryMapping.findMany({ where: { userId } }),
     loadSpending(userId),
+    loadCategoryRules(userId),
   ]);
 
-  const transactions = spending.filter((t) => t.detail !== null);
+  const transactions = spending.filter((t) => t.categoryId !== null || t.detail !== null);
   const detailToCategory = new Map(mappings.map((m) => [m.plaidDetail, m.categoryId]));
   const placementByCategory = new Map(placements.map((p) => [p.categoryId, p]));
 
@@ -167,7 +177,7 @@ export const loadBudgetPage = cache(async (userId: string, todayIso: string): Pr
   const merchantTotals = new Map<string, { total: number; count: number }>();
 
   for (const t of transactions) {
-    const categoryId = detailToCategory.get(t.detail as string);
+    const categoryId = t.categoryId ?? detailToCategory.get(t.detail as string);
     if (!categoryId) continue;
     const month = t.date.slice(0, 7);
     const amount = t.amount;
@@ -271,6 +281,7 @@ export const loadBudgetPage = cache(async (userId: string, todayIso: string): Pr
   return {
     index: {
       byDetail: Object.fromEntries(detailToCategory),
+      byMerchant: rules.byMerchant,
       names: Object.fromEntries(categories.map((c) => [c.id, c.name])),
       primaries: Object.fromEntries(categories.map((c) => [c.id, c.plaidPrimary])),
       parents,

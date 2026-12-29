@@ -70,6 +70,14 @@ generated client and will otherwise query dropped columns.
 - **Transactions resolve to categories via `CategoryMapping`** on Plaid's
   *detailed* category, computed at query time rather than stored on the row, so
   remapping never needs a backfill.
+- **The user's own choice beats Plaid's category**, in the order one transaction
+  (`Transaction.categoryId`), then its store (`MerchantCategory`), then the
+  mapping. `chosenCategory()` in `src/lib/categoryRules.ts` decides, also at
+  query time. Use `SpendingEntry.categoryId` or `categoryPath()`, never the
+  mapping alone.
+- **Repeating charges are worked out on each visit** from `loadSpending()` by
+  `findRecurring()`, not stored and not from Plaid's paid add-on. Only the ones
+  the user hid are saved (`RecurringDismissal`).
 - **Categories seed from `src/lib/plaidTaxonomy.ts`** (generated from
   `src/data/plaid-pfc-taxonomy.csv`), not from observed spending.
 - **Editing lives at `/budget/setup`**, tabbed via `?tab=categories|amounts|settings`
@@ -81,6 +89,9 @@ generated client and will otherwise query dropped columns.
 | --- | --- |
 | Category comparison figures | `src/lib/comparison.ts` |
 | Budget page data | `src/lib/budgetPage.ts` |
+| Remembered stores | `src/lib/categoryRules.ts`, `CategoryPicker.tsx` |
+| Projected month, upcoming items | `src/lib/projection.ts` (pure), `src/lib/upcoming.ts`, `ProjectedMonth.tsx` |
+| Bills and subscriptions | `src/lib/recurring.ts` (pure), `src/app/bills/`, `BillsClient.tsx` |
 | What counts as spending | `src/lib/spending.ts`, `src/lib/refunds.ts` |
 | Rollover maths | `src/lib/rollover.ts` (pure, unit-testable) |
 | Insights, comparisons | `src/lib/insights.ts`, `src/lib/budgetInsights.ts` |

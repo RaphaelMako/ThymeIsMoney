@@ -1,6 +1,11 @@
 // Aggregations behind the category detail modal. Pure and client-safe:
 // dates are ISO YYYY-MM-DD strings and "today" is always passed in.
 
+import type { BudgetGroupKey } from "./categories";
+
+/** A category's budget for this month, and the group it sits in. */
+export type CategoryBudget = { amount: number; group: BudgetGroupKey };
+
 export type CategoryTxn = {
   id: string;
   name: string;

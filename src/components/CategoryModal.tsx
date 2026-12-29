@@ -9,6 +9,7 @@ import {
   priorMonths,
   priorMonthlyAverage,
   rangeStart,
+  type CategoryBudget,
   type CategoryTxn,
   type ListRange,
 } from "@/lib/categoryDetail";
@@ -23,7 +24,8 @@ import {
   ProjectionView,
 } from "./CategoryViews";
 import { currency, shortDate } from "@/lib/format";
-import { CHART } from "@/lib/theme";
+import { isOverBudget } from "@/lib/comparison";
+import { CHART, CHART_OVER } from "@/lib/theme";
 import ToggleGroup from "./ui/Toggle";
 import DataTable from "./ui/DataTable";
 import ModalShell from "./ui/ModalShell";
@@ -55,7 +57,7 @@ export default function CategoryModalProvider({
   children,
 }: {
   transactions: CategoryTxn[];
-  budgets: Record<string, number>;
+  budgets: Record<string, CategoryBudget>;
   todayIso: string;
   children: React.ReactNode;
 }) {
@@ -72,7 +74,7 @@ export default function CategoryModalProvider({
         <CategoryModal
           target={target}
           transactions={transactions}
-          budget={budgets[target.category]}
+          categoryBudget={budgets[target.category]}
           todayIso={todayIso}
           onClose={() => setTarget(null)}
         />
@@ -84,16 +86,17 @@ export default function CategoryModalProvider({
 function CategoryModal({
   target,
   transactions,
-  budget,
+  categoryBudget,
   todayIso,
   onClose,
 }: {
   target: Target;
   transactions: CategoryTxn[];
-  budget?: number;
+  categoryBudget?: CategoryBudget;
   todayIso: string;
   onClose: () => void;
 }) {
+  const budget = categoryBudget?.amount;
   const [view, setView] = useState<ViewKey>("bars");
   const [range, setRange] = useState<ListRange>("month");
   const currentMonth = todayIso.slice(0, 7);
@@ -146,12 +149,17 @@ function CategoryModal({
   const budgetForSpan = budget != null ? Math.round(budget * months * 100) / 100 : undefined;
 
   const hasBudget = budget != null && budget > 0;
+  // Red when over budget, as in the Category Comparison chart
+  const over =
+    categoryBudget !== undefined &&
+    isOverBudget({
+      group: categoryBudget.group,
+      thisMonth: rangeSpend,
+      monthlyBudget: budgetForSpan,
+    });
   const colorKey: { label: string; color: string }[] = {
-    bars: [
-      { label: months > 1 ? "Actual spend" : "Monthly spend", color: CHART.spend },
-      { label: months > 1 ? "Expected" : "Monthly average", color: CHART.average },
-      ...(hasBudget ? [{ label: "Budget", color: CHART.budget }] : []),
-    ],
+    // Named under each bar instead
+    bars: [],
     cumulative: [
       { label: "Spent", color: CHART.spend },
       { label: months > 1 ? "Expected pace" : "Average month", color: CHART.average },
@@ -179,7 +187,7 @@ function CategoryModal({
     >
       <div className="grid gap-10 overflow-y-auto p-10 md:grid-cols-[1fr_24rem]">
           <div className="flex min-w-0 flex-col">
-            <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1">
+            <div className="mb-3 flex min-h-5 flex-wrap items-center gap-x-5 gap-y-1">
               {colorKey.map((k) => (
                 <span key={k.label} className="flex items-center gap-1.5 text-xs text-zinc-600">
                   <span className="h-3 w-3 rounded-sm" style={{ backgroundColor: k.color }} />
@@ -195,6 +203,9 @@ function CategoryModal({
                   average={expected}
                   budget={budgetForSpan}
                   months={months}
+                  group={categoryBudget?.group}
+                  isNew={isNew}
+                  colors={over ? CHART_OVER : CHART}
                 />
               )}
               {view === "cumulative" &&

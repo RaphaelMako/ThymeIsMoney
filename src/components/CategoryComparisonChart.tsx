@@ -10,6 +10,7 @@ import { SegmentedControl } from "./ui/Toggle";
 type SeriesKey = "thisMonth" | "monthlyAverage" | "monthlyBudget";
 type SortKey = "budgetUsage" | SeriesKey;
 type Ticker = "nominal" | "percent";
+type View = "soFar" | "upcoming";
 
 const SERIES: { key: SeriesKey; label: string; color: string; over: string }[] = [
   { key: "thisMonth", label: "This Month", color: CHART.spend, over: CHART_OVER.spend },
@@ -42,11 +43,22 @@ const MIN_COLUMN_W = 116;
 
 const EASE = "420ms cubic-bezier(0.22, 0.61, 0.36, 1)";
 
-export default function CategoryComparisonChart({ rows }: { rows: ComparisonRow[] }) {
+export default function CategoryComparisonChart({ rows: soFar }: { rows: ComparisonRow[] }) {
   const [sortKey, setSortKey] = useState<SortKey>("budgetUsage");
   const [ticker, setTicker] = useState<Ticker>("nominal");
+  const [view, setView] = useState<View>("soFar");
   const [hovered, setHovered] = useState<string | null>(null);
   const modal = useCategoryModal();
+
+  // With upcoming, this month's bar grows by what's still to come
+  const rows = useMemo(
+    () =>
+      view === "upcoming"
+        ? soFar.map((r) => ({ ...r, thisMonth: r.thisMonth + r.upcoming }))
+        : soFar.filter((r) => r.thisMonth > 0 || r.monthlyAverage > 0),
+    [soFar, view]
+  );
+  const nothingUpcoming = view === "upcoming" && soFar.every((r) => r.upcoming === 0);
 
   const hasAnyBudget = rows.some((r) => (r.monthlyBudget ?? 0) > 0);
   const mode: Ticker = hasAnyBudget ? ticker : "nominal";
@@ -99,7 +111,7 @@ export default function CategoryComparisonChart({ rows }: { rows: ComparisonRow[
     [sorted]
   );
 
-  if (rows.length === 0) return null;
+  if (soFar.length === 0) return null;
 
   const format = (row: ComparisonRow, key: SeriesKey) => {
     const value = row[key];
@@ -123,9 +135,23 @@ export default function CategoryComparisonChart({ rows }: { rows: ComparisonRow[
               {s.label}
             </span>
           ))}
+          {view === "upcoming" && (
+            <span className="flex items-center gap-2 text-sm font-bold text-foreground">
+              <span className="still-to-come h-5 w-5" style={{ backgroundColor: CHART.spend }} />
+              Still to Come
+            </span>
+          )}
         </div>
 
-        <div className="ml-auto flex items-center gap-3">
+        <div className="ml-auto flex flex-wrap items-center gap-3">
+          <SegmentedControl
+            value={view}
+            onChange={setView}
+            options={[
+              { key: "soFar", label: "So far", title: "Only what you've spent" },
+              { key: "upcoming", label: "With upcoming", title: "Add bills and plans still to come" },
+            ]}
+          />
           <label className="flex items-center gap-2 text-sm font-bold text-zinc-600">
             Sort
             <select
@@ -197,7 +223,14 @@ export default function CategoryComparisonChart({ rows }: { rows: ComparisonRow[
                           backgroundColor: over ? s.over : s.color,
                           transition: `height ${EASE}`,
                         }}
-                      />
+                      >
+                        {view === "upcoming" && s.key === "thisMonth" && row.upcoming > 0 && (
+                          <span
+                            className="still-to-come block w-full rounded-[10px]"
+                            style={{ height: `${(row.upcoming / row.thisMonth) * 100}%` }}
+                          />
+                        )}
+                      </span>
                     ))}
                   </span>
                   <span className="mt-2 flex h-11 w-full items-start justify-center text-center text-sm font-bold leading-tight text-[#606060] dark:text-zinc-600">
@@ -233,9 +266,17 @@ export default function CategoryComparisonChart({ rows }: { rows: ComparisonRow[
                 <span className="font-bold text-zinc-900">{format(active, s.key)}</span>
               </span>
             ))}
+            {view === "upcoming" && active.upcoming > 0 && (
+              <span className="text-zinc-600">
+                including{" "}
+                <span className="font-bold text-zinc-900">{currency0.format(active.upcoming)}</span>{" "}
+                still to come
+              </span>
+            )}
           </>
         ) : (
           <p className="text-zinc-500">
+            {nothingUpcoming && "No bills or plans are left this month. "}
             Hover a category to see its {mode === "nominal" ? "amounts" : "percent of budget"}. Red
             means it&apos;s over budget this month.
             {hiddenCount > 0 &&

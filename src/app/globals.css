@@ -191,3 +191,12 @@ body {
   color: #e3b0b3;
   filter: url(#textInnerShadow);
 }
+
+/* Laid over a bar's colour to mark money that hasn't been spent yet. */
+.still-to-come {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgb(255 255 255 / 0.55) 0 4px,
+    transparent 4px 9px
+  );
+}

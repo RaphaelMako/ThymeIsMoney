@@ -124,6 +124,9 @@ function Sidebar({
           <button onClick={onBudget} className={itemClass} disabled={!open}>
             Income &amp; split
           </button>
+          <Link href="/bills" onClick={onClose} className={itemClass}>
+            Bills &amp; subscriptions
+          </Link>
           <Link href="/#accounts" onClick={onClose} className={itemClass}>
             Accounts
           </Link>

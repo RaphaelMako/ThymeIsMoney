@@ -54,7 +54,7 @@ export type Matchable = {
   amount: number;
 };
 
-const merchantKey = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+export const merchantKey = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
 /**
  * Pair refunds with the purchase they reverse: same account, same merchant,

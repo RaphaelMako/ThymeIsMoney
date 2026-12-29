@@ -105,6 +105,15 @@ async function syncItem(userId: string, item: PlaidItem & { bankAccounts: BankAc
     const bankAccountId = accountIdMap.get(txn.account_id);
     if (!bankAccountId) continue;
 
+    // A posted transaction replaces its pending one under a new id, so a
+    // category the user picked for it has to be carried across
+    const pending = txn.pending_transaction_id
+      ? await db.transaction.findFirst({
+          where: { plaidTransactionId: txn.pending_transaction_id, userId },
+          select: { categoryId: true, categorySource: true },
+        })
+      : null;
+
     await db.transaction.upsert({
       where: { plaidTransactionId: txn.transaction_id },
       update: upsertData(txn),
@@ -113,6 +122,7 @@ async function syncItem(userId: string, item: PlaidItem & { bankAccounts: BankAc
         bankAccountId,
         userId,
         ...upsertData(txn),
+        ...pending,
       },
     });
   }

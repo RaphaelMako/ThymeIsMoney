@@ -24,6 +24,9 @@ model User {
   transactions   Transaction[]
   categories     Category[]
   budgetProfiles BudgetProfile[]
+  merchantCategories MerchantCategory[]
+  recurringDismissals RecurringDismissal[]
+  plannedExpenses PlannedExpense[]
 }
 
 // OAuth account linkage (Auth.js adapter model — not a bank account)
@@ -114,6 +117,8 @@ model Category {
 
   user             User?                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   mappings         CategoryMapping[]
+  merchants        MerchantCategory[]
+  plannedExpenses  PlannedExpense[]
   transactions     Transaction[]
   budgetCategories BudgetCategory[]
   childOf          BudgetCategory[]      @relation("BudgetCategoryParent")
@@ -139,6 +144,24 @@ model CategoryMapping {
   @@index([categoryId])
 }
 
+/// A store the user has filed under a category of their own choosing. Applied
+/// when transactions are read, so it covers past and future ones alike.
+model MerchantCategory {
+  id          String   @id @default(cuid())
+  userId      String
+  /// The store's name in the form `merchantKeyFor` gives it.
+  merchantKey String
+  categoryId  String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, merchantKey])
+  @@index([categoryId])
+}
+
 model Transaction {
   id                   String         @id @default(cuid())
   plaidTransactionId   String         @unique
@@ -152,6 +175,7 @@ model Transaction {
   pending              Boolean        @default(false)
   plaidCategoryPrimary String?
   plaidCategoryDetail  String?
+  /// Set only when the user picked a category for this transaction alone.
   categoryId           String?
   categorySource       CategorySource @default(PLAID)
   description          String?
@@ -217,6 +241,36 @@ model Attachment {
   createdAt     DateTime @default(now())
 
   transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+}
+
+/// A repeating charge the user said isn't a bill. The charges themselves are
+/// worked out from transactions in src/lib/recurring.ts, not stored.
+model RecurringDismissal {
+  id        String   @id @default(cuid())
+  userId    String
+  key       String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
+}
+
+/// Something the user expects to spend, for the projected month. Ignored once
+/// its day has passed, when the real transaction should have arrived.
+model PlannedExpense {
+  id         String   @id @default(cuid())
+  userId     String
+  categoryId String
+  name       String
+  amount     Decimal  @db.Decimal(14, 2)
+  date       DateTime @db.Date
+  createdAt  DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
 }
 
 // ---------- Budgeting ----------

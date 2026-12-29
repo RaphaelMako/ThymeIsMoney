@@ -14,11 +14,14 @@ export type BudgetGroupSummary = {
   group: BudgetGroupKey;
   label: string;
   spent: number;
+  /** Bills and plans still to come this month, not in `spent`. */
+  upcoming: number;
   /** Null for Other, which never gets a share of income. */
   allocated: number | null;
 };
 
 type Source = "spending" | "budget";
+type View = "soFar" | "upcoming";
 type Unit = "dollars" | "percent";
 type Shape = "blocks" | "pie";
 
@@ -33,13 +36,17 @@ type Slice = {
   /** Dollars and percentages together, for hovering the chart. */
   hover: string[];
   over: boolean;
+  /** Share of the block that hasn't been spent yet, from 0 to 1. */
+  toCome: number;
 };
 
 const percent = (part: number, whole: number) =>
   whole > 0 ? `${Math.round((part / whole) * 100)}%` : "0%";
 
-function buildSlices(groups: BudgetGroupSummary[], source: Source, unit: Unit): Slice[] {
-  const totalSpent = groups.reduce((sum, g) => sum + g.spent, 0);
+function buildSlices(groups: BudgetGroupSummary[], source: Source, view: View, unit: Unit): Slice[] {
+  const withUpcoming = view === "upcoming";
+  const spentIn = (g: BudgetGroupSummary) => g.spent + (withUpcoming ? g.upcoming : 0);
+  const totalSpent = groups.reduce((sum, g) => sum + spentIn(g), 0);
   const totalBudget = groups.reduce((sum, g) => sum + (g.allocated ?? 0), 0);
   const base = (g: BudgetGroupSummary) => ({
     key: g.group,
@@ -59,34 +66,36 @@ function buildSlices(groups: BudgetGroupSummary[], source: Source, unit: Unit): 
         detail: unit === "dollars" ? `${share} of your budget` : dollars,
         hover: [dollars, `${share} of your budget`],
         over: false,
+        toCome: 0,
       };
     });
   }
 
   return groups.map((g) => {
-    const dollars = currency.format(g.spent);
-    const share = `${percent(g.spent, totalSpent)} of this month's spending`;
+    const spent = spentIn(g);
+    const dollars = currency.format(spent);
+    const share = `${percent(spent, totalSpent)} of this month's spending`;
     const used =
       g.allocated === null
         ? null
-        : `${percent(g.spent, g.allocated)} of ${g.group === "SAVINGS" ? "target saved" : "budget spent"}`;
+        : `${percent(spent, g.allocated)} of ${g.group === "SAVINGS" ? "target saved" : "budget spent"}`;
+    const toCome =
+      withUpcoming && g.upcoming > 0 ? `${currency.format(g.upcoming)} still to come` : null;
+    const plain =
+      unit === "percent"
+        ? share
+        : g.allocated === null
+          ? "not in a group yet"
+          : `of ${currency.format(g.allocated)}`;
     return {
       ...base(g),
-      value: g.spent,
+      value: spent,
       figure:
-        unit === "dollars"
-          ? dollars
-          : g.allocated === null
-            ? "No budget"
-            : percent(g.spent, g.allocated),
-      detail:
-        unit === "percent"
-          ? share
-          : g.allocated === null
-            ? "not in a group yet"
-            : `of ${currency.format(g.allocated)}`,
-      hover: [dollars, ...(used ? [used] : []), share],
-      over: g.group !== "SAVINGS" && g.allocated !== null && g.spent > g.allocated,
+        unit === "dollars" ? dollars : g.allocated === null ? "No budget" : percent(spent, g.allocated),
+      detail: toCome ? `${plain}, ${toCome}` : plain,
+      hover: [dollars, ...(toCome ? [toCome] : []), ...(used ? [used] : []), share],
+      over: g.group !== "SAVINGS" && g.allocated !== null && spent > g.allocated,
+      toCome: withUpcoming && spent > 0 ? g.upcoming / spent : 0,
     };
   });
 }
@@ -94,16 +103,21 @@ function buildSlices(groups: BudgetGroupSummary[], source: Source, unit: Unit): 
 export default function BudgetCard({ groups }: { groups: BudgetGroupSummary[] }) {
   const shell = useAppShell();
   const [source, setSource] = useState<Source>("spending");
+  const [view, setView] = useState<View>("soFar");
   const [unit, setUnit] = useState<Unit>("dollars");
   const [shape, setShape] = useState<Shape>("blocks");
 
-  const slices = buildSlices(groups, source, unit);
-  const totalSpent = groups.reduce((sum, g) => sum + g.spent, 0);
+  const slices = buildSlices(groups, source, view, unit);
+  const upcoming = groups.reduce((sum, g) => sum + g.upcoming, 0);
+  const totalSpent =
+    groups.reduce((sum, g) => sum + g.spent, 0) + (view === "upcoming" ? upcoming : 0);
   const totalBudget = groups.reduce((sum, g) => sum + (g.allocated ?? 0), 0);
   const total =
     source === "budget"
       ? `${currency.format(totalBudget)} to budget this month`
-      : `${currency.format(totalSpent)} so far this month, ${percent(totalSpent, totalBudget)} of your ${currency.format(totalBudget)} budget`;
+      : `${currency.format(totalSpent)} ${view === "upcoming" ? "with bills and plans" : "so far"} this month, ${percent(totalSpent, totalBudget)} of your ${currency.format(totalBudget)} budget${
+          view === "upcoming" && upcoming === 0 ? ". Nothing else is due" : ""
+        }`;
 
   const controls = (
     <div className="flex flex-wrap items-center gap-3">
@@ -115,6 +129,16 @@ export default function BudgetCard({ groups }: { groups: BudgetGroupSummary[] })
           { key: "budget", label: "Budget", title: "Show what you've budgeted" },
         ]}
       />
+      {source === "spending" && (
+        <SegmentedControl
+          value={view}
+          onChange={setView}
+          options={[
+            { key: "soFar", label: "So far", title: "Only what you've spent" },
+            { key: "upcoming", label: "With upcoming", title: "Add bills and plans still to come" },
+          ]}
+        />
+      )}
       <SegmentedControl
         value={unit}
         onChange={setUnit}
@@ -245,6 +269,12 @@ function Blocks({ slices }: { slices: Slice[] }) {
           className="group relative min-h-4 basis-0 rounded-[13px] transition-[flex-grow] duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thyme-700 focus-visible:ring-offset-2"
           style={{ flexGrow: s.value, backgroundColor: s.color }}
         >
+          {s.toCome > 0 && (
+            <div
+              className="still-to-come absolute inset-x-0 bottom-0 rounded-[13px]"
+              style={{ height: `${s.toCome * 100}%` }}
+            />
+          )}
           <div className="pointer-events-none absolute left-1/2 top-1/2 z-10 hidden -translate-x-1/2 -translate-y-1/2 group-hover:block group-focus:block">
             <HoverCard slice={s} />
           </div>

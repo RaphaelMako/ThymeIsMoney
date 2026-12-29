@@ -11,6 +11,7 @@ import {
   Tooltip,
   XAxis,
   YAxis,
+  getNiceTickValues,
 } from "recharts";
 import {
   cumulativeOverSpan,
@@ -21,6 +22,7 @@ import {
   projectMonthEnd,
   type CategoryTxn,
 } from "@/lib/categoryDetail";
+import { budgetSummary } from "@/lib/budgetSummary";
 import { currency, currency0, dayLabel, monthLabelShort } from "@/lib/format";
 import { CHART, axisLine, axisTick, tooltipStyle } from "@/lib/theme";
 
@@ -82,88 +84,96 @@ export const ICONS = {
 
 /* ---------------------------------------------------------------- Bars */
 
+/**
+ * This period, the average and the budget side by side, drawn like the
+ * dashboard's Category Comparison but against a dollar axis.
+ */
 export function BarsView({
   spend,
   average,
   budget,
   months,
-}: {
-  spend: number;
-  average: number;
-  budget?: number;
-  months: number;
+  group,
+  isNew,
+  colors,
+}: Parameters<typeof budgetSummary>[0] & {
+  colors: Record<"spend" | "average" | "budget", string>;
 }) {
-  const series = [
-    { key: "budget", label: months > 1 ? "Budget" : "Monthly Budget", value: budget ?? 0, color: CHART.budget },
-    { key: "average", label: months > 1 ? "Expected" : "Monthly Average", value: average, color: CHART.average },
-    { key: "spend", label: months > 1 ? "Actual Spend" : "Monthly Spend", value: spend, color: CHART.spend },
-  ]
-    .filter((s) => s.value > 0)
-    .sort((a, b) => b.value - a.value);
+  const single = months === 1;
+  const bars = [
+    { label: single ? "This month" : "Actual spend", value: spend, color: colors.spend },
+    { label: single ? "Monthly average" : "Expected spend", value: average, color: colors.average },
+    ...(budget
+      ? [{ label: single ? "Monthly budget" : "Total budget", value: budget, color: colors.budget }]
+      : []),
+  ];
 
-  const max = series[0]?.value ?? 0;
+  const max = Math.max(...bars.map((b) => b.value));
   if (max <= 0) return <Empty>No spending recorded in this range.</Empty>;
 
-  const remaining = budget != null ? budget - spend : null;
-  const averageGap = budget != null ? budget - average : null;
-  const period = months > 1 ? `these ${months} months` : "this month";
+  const ticks = getNiceTickValues([0, max], 6, false);
+  const top = ticks[ticks.length - 1];
+  const height = (value: number) => `${Math.max(value / top, 0) * 100}%`;
 
   return (
     <div className="flex h-full flex-col gap-8 sm:flex-row">
-      <div className="relative h-72 w-64 shrink-0 sm:h-full">
-        {series.map((s, i) => {
-          const pct = (s.value / max) * 100;
-          return (
-            <div key={s.key}>
-              <div
-                className="absolute bottom-0 w-full rounded-xl"
-                style={{
-                  height: `${pct}%`,
-                  backgroundColor: s.color,
-                  boxShadow: i > 0 ? "0 -3px 9px rgba(10, 35, 40, 0.5)" : undefined,
-                }}
-              />
-              <span
-                className="absolute left-0 right-0 px-4 text-base font-bold text-white [text-shadow:0_2px_4px_rgba(0,0,0,0.45)]"
-                style={{ bottom: `calc(${pct}% - 30px)` }}
-              >
-                {s.label} — {currency.format(s.value)}
-              </span>
-            </div>
-          );
-        })}
+      {/* Padding leaves room for the amounts above the bars and the names below */}
+      <div className="flex h-72 w-full shrink-0 pb-12 pt-8 sm:h-full sm:w-80">
+        <div className="relative w-16 shrink-0 text-xs text-zinc-500">
+          {ticks.map((t) => (
+            <span
+              key={t}
+              className="absolute right-3 translate-y-1/2 leading-none"
+              style={{ bottom: height(t) }}
+            >
+              {currency0.format(t)}
+            </span>
+          ))}
+        </div>
+
+        <div className="relative flex-1 border-b border-zinc-300">
+          {ticks.slice(1).map((t) => (
+            <span
+              key={t}
+              className="absolute inset-x-0 border-t border-zinc-200"
+              style={{ bottom: height(t) }}
+            />
+          ))}
+          <div className="absolute inset-0 flex justify-center">
+            {bars.map((b) => (
+              <div key={b.label} className="relative flex h-full w-16 items-end justify-center">
+                <div
+                  className="w-10 rounded-2xl shadow-[inset_0_0_15px_rgba(0,0,0,0.25)]"
+                  style={{ height: height(b.value), backgroundColor: b.color }}
+                />
+                <span
+                  className="absolute left-1/2 -translate-x-1/2 whitespace-nowrap bg-surface px-0.5 text-xs font-bold text-zinc-900"
+                  style={{ bottom: `calc(${height(b.value)} + 4px)` }}
+                >
+                  {/* Cents don't fit between bars this close once there are thousands */}
+                  {(b.value >= 1000 ? currency0 : currency).format(b.value)}
+                </span>
+                <span className="absolute inset-x-0 top-full mt-2 text-center text-xs font-bold leading-tight text-zinc-600">
+                  {b.label}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
 
-      <div className="max-w-md text-lg font-bold leading-relaxed text-zinc-800">
-        {budget == null ? (
-          <p>
-            This category has no budget yet. You&apos;ve spent {currency.format(spend)} over{" "}
-            {period}, against an expected {currency.format(average)}.
-          </p>
-        ) : (
-          <p>
-            On average you&apos;re spending{" "}
-            <span className={averageGap! >= 0 ? "text-green-700" : "text-red-600"}>
-              {currency.format(Math.abs(averageGap!))} {averageGap! >= 0 ? "below" : "above"}
-            </span>{" "}
-            your budget for {period}
-            {averageGap! >= 0
-              ? " — you're looking in good shape if you want to save a little more."
-              : " — worth trimming if you can."}{" "}
-            {remaining! >= 0 ? (
-              <>
-                Currently you still have {currency.format(remaining!)} available before you reach
-                that budget.
-              </>
-            ) : (
-              <>You&apos;re already {currency.format(Math.abs(remaining!))} over it.</>
-            )}
-          </p>
-        )}
-      </div>
+      <p className="max-w-md text-lg font-bold leading-relaxed text-zinc-800">
+        {budgetSummary({ spend, average, budget, months, group, isNew }).map((part, i) => (
+          <span key={i} className={part.tone && SUMMARY_TONE[part.tone]}>
+            {part.text}
+          </span>
+        ))}
+      </p>
     </div>
   );
 }
+
+const SUMMARY_TONE = { good: "text-green-700", bad: "text-red-600" } as const;
 
 /* ---------------------------------------------------------- Cumulative */
 

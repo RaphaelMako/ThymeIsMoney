@@ -1,6 +1,7 @@
 import type { Transaction } from "@prisma/client";
 import type { SpendingRow } from "@/components/SpendingTable";
 import type { SpendingEntry } from "./spending";
+import { chosenCategory } from "./categoryRules";
 import { categoryPath, type CategoryIndex } from "./budgetPage";
 import { isSpend, prettyCategory } from "./insights";
 import { currency, longDate } from "./format";
@@ -14,12 +15,19 @@ type TxnWithAttachments = Transaction & {
 
 /** The user's own category, or Plaid's broad one for money that isn't budgeted. */
 export function categoryLabel(
-  t: { plaidCategoryPrimary: string | null; plaidCategoryDetail: string | null },
+  t: Pick<
+    Transaction,
+    "name" | "merchantName" | "categoryId" | "plaidCategoryPrimary" | "plaidCategoryDetail"
+  >,
   index: CategoryIndex
-): { id: string | null; name: string } {
-  const [id] = categoryPath(index, t.plaidCategoryDetail);
-  if (id) return { id, name: index.names[id] };
-  return { id: null, name: t.plaidCategoryPrimary ? prettyCategory(t.plaidCategoryPrimary) : "—" };
+): { id: string | null; name: string; chosenFor: "transaction" | "store" | null } {
+  const chosen = chosenCategory(t, index.byMerchant);
+  const [id] = categoryPath(index, t.plaidCategoryDetail, chosen?.id ?? null);
+  if (id) return { id, name: index.names[id], chosenFor: chosen?.from ?? null };
+  return {
+    id: null,
+    chosenFor: null, name: t.plaidCategoryPrimary ? prettyCategory(t.plaidCategoryPrimary) : "—",
+  };
 }
 
 /**
@@ -46,10 +54,13 @@ export function buildSpendingRows(
     return Math.max(Number(t.amount) - back, 0);
   };
 
+  // A card payment whose purchases are already counted has no entry here
+  const counted = new Map(spending.map((e) => [e.id, e]));
+
   const asSpendTxn = (t: TxnWithAttachments) => ({
     date: t.date.toISOString().slice(0, 10),
     amount: netAmount(t),
-    category: t.plaidCategoryPrimary,
+    category: (counted.get(t.id) ?? { primary: t.plaidCategoryPrimary }).primary,
   });
 
   const totalSpend = spending.reduce(
@@ -77,6 +88,8 @@ export function buildSpendingRows(
       date: longDate(t.date),
       category: category.name,
       categoryKey: category.id,
+      chosenFor: category.chosenFor,
+      canRecategorize: counted.has(t.id),
       cost: currency.format(amount),
       grossCost: offsetTotal > 0 ? currency.format(gross) : null,
       offsets,

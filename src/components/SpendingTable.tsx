@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import type { CategoryOption } from "@/lib/categories";
 import { useCategoryModal } from "./CategoryModal";
+import CategoryPicker from "./CategoryPicker";
 
 /** An incoming deposit available to offset an expense. */
 export type CreditOption = { id: string; label: string; amount: number };
@@ -15,6 +17,10 @@ export type SpendingRow = {
   category: string;
   /** The user's category id, used to open the category detail modal. */
   categoryKey: string | null;
+  /** Set when the user picked the category, for this transaction or its store. */
+  chosenFor: "transaction" | "store" | null;
+  /** False for rows that don't count as spending, where a category does nothing. */
+  canRecategorize: boolean;
   /** An unlinked refund: money back that lowers its category's spending. */
   isRefund: boolean;
   cost: string; // pre-formatted, net of any repayments or refunds
@@ -34,6 +40,7 @@ export default function SpendingTable({
   collapsible = true,
   monthHref,
   credits = [],
+  categories,
 }: {
   rows: SpendingRow[];
   /** When false, every transaction is shown with no expand/collapse toggle. */
@@ -42,11 +49,15 @@ export default function SpendingTable({
   monthHref?: string;
   /** Deposits that can be attached to an expense as a repayment. */
   credits?: CreditOption[];
+  /** What a transaction can be filed under. */
+  categories: CategoryOption[];
 }) {
   const router = useRouter();
   const [expanded, setExpanded] = useState(false);
   const [linking, setLinking] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState<SpendingRow | null>(null);
+  const closePicker = useCallback(() => setEditing(null), []);
   const modal = useCategoryModal();
 
   async function attach(expenseId: string, creditId: string) {
@@ -108,16 +119,38 @@ export default function SpendingTable({
                   )}
                 </td>
                 <td className="whitespace-nowrap px-2.5 py-3 text-zinc-500">{row.date}</td>
-                <td className="whitespace-nowrap px-2.5 py-3 capitalize text-zinc-500">
+                <td className="px-2.5 py-3 capitalize text-zinc-500">
                   {modal && row.categoryKey ? (
                     <button
                       onClick={() => modal.open(row.categoryKey!, row.category)}
-                      className="capitalize text-thyme-800 hover:underline"
+                      className="text-left capitalize text-thyme-800 hover:underline"
                     >
                       {row.category}
                     </button>
                   ) : (
                     row.category
+                  )}
+                  {row.canRecategorize && (
+                    <button
+                      onClick={() => setEditing(row)}
+                      aria-label={`Change category for ${row.name}, ${row.date}`}
+                      title="Change category"
+                      className="ml-1.5 rounded p-1 align-middle text-zinc-400 hover:bg-zinc-100 hover:text-thyme-800"
+                    >
+                      <svg
+                        width="14"
+                        height="14"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M4 20l1-5L16.5 3.5a2.1 2.1 0 0 1 3 0l1 1a2.1 2.1 0 0 1 0 3L9 19l-5 1z" />
+                      </svg>
+                    </button>
                   )}
                 </td>
                 <td className="whitespace-nowrap px-2.5 py-3 text-right font-medium text-zinc-900">
@@ -206,6 +239,16 @@ export default function SpendingTable({
             </Link>
           )}
         </div>
+      )}
+      {editing && (
+        <CategoryPicker
+          transactionId={editing.id}
+          store={editing.name}
+          current={editing.categoryKey}
+          chosenFor={editing.chosenFor}
+          categories={categories}
+          onClose={closePicker}
+        />
       )}
     </div>
   );

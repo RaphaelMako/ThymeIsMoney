@@ -10,6 +10,7 @@ function txn(amount: number, date: string, overrides: Partial<SpendingInput> = {
     merchantName: null,
     amount,
     date: new Date(`${date}T00:00:00Z`),
+    categoryId: null,
     plaidCategoryPrimary: "GENERAL_MERCHANDISE",
     plaidCategoryDetail: "GENERAL_MERCHANDISE_ELECTRONICS",
     offsetsAsExpense: [],
@@ -74,4 +75,30 @@ test("income and incoming transfers aren't refunds or spending", () => {
 
 test("repayments can't push a purchase below zero", () => {
   assert.equal(total(netSpending([txn(20, "2026-12-03", { offsetsAsExpense: [{ amount: 50 }] })], true)), 0);
+});
+
+const rules = {
+  byMerchant: { shop: "groceries" },
+  primaries: { groceries: "FOOD_AND_DRINK", gifts: null, transfers: "TRANSFER_OUT" },
+};
+
+test("a remembered store files every one of its transactions", () => {
+  const rows = netSpending([txn(20, "2026-12-05"), txn(30, "2025-03-01")], true, rules);
+  assert.deepEqual(
+    rows.map((r) => [r.categoryId, r.primary]),
+    [
+      ["groceries", "FOOD_AND_DRINK"],
+      ["groceries", "FOOD_AND_DRINK"],
+    ]
+  );
+});
+
+test("a choice for one transaction beats its store's", () => {
+  const [row] = netSpending([txn(20, "2026-12-05", { categoryId: "gifts" })], true, rules);
+  assert.deepEqual([row.categoryId, row.primary], ["gifts", null]);
+});
+
+test("a refund comes off the category its store was filed under", () => {
+  const refund = txn(-30, "2026-12-15", { plaidCategoryDetail: "GENERAL_MERCHANDISE_OTHER" });
+  assert.equal(total(netSpending([refund, txn(120, "2026-12-03")], true, rules)), 90);
 });

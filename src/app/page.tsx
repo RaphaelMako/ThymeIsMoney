@@ -3,7 +3,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { calculateNetWorth } from "@/lib/networth";
 import { isSpendCategory, pickBubbles, weeklySpendComparison } from "@/lib/insights";
-import { groupAllocations, groupTotals, nodeSpent } from "@/lib/categories";
+import { categoryOptions, groupAllocations, groupTotals, nodeSpent, round2 } from "@/lib/categories";
 import { comparisonRows } from "@/lib/comparison";
 import { loadBudgetPage } from "@/lib/budgetPage";
 import BalanceHero from "@/components/BalanceHero";
@@ -17,6 +17,7 @@ import SyncButton from "@/components/SyncButton";
 import SpendingTable from "@/components/SpendingTable";
 import CategoryModalProvider from "@/components/CategoryModal";
 import AppShell from "@/components/AppShell";
+import ProjectedMonth from "@/components/ProjectedMonth";
 import PastMonths from "@/components/PastMonths";
 import { SECTION_TITLE } from "@/components/ui/sectionTitle";
 import { buildSpendingRows, categoryLabel } from "@/lib/spendingRows";
@@ -24,6 +25,7 @@ import { currency, dateTime, longDate } from "@/lib/format";
 import { loadCategoryPayload } from "@/lib/categoryPayload";
 import { buildCreditOptions } from "@/lib/refunds";
 import { loadSpending } from "@/lib/spending";
+import { loadUpcoming } from "@/lib/upcoming";
 import { GROUP_META } from "@/lib/theme";
 import AccountToggle from "@/components/AccountToggle";
 
@@ -36,7 +38,7 @@ export default async function Home() {
   const todayIso = today.toISOString().slice(0, 10);
   const thisMonthKey = todayIso.slice(0, 7);
 
-  const [bankAccounts, transactions, budget, categoryPayload, spending, banks] = await Promise.all([
+  const [bankAccounts, transactions, budget, categoryPayload, spending, upcoming, banks] = await Promise.all([
     db.bankAccount.findMany({
       where: { plaidItem: { userId } },
       orderBy: { name: "asc" },
@@ -53,6 +55,7 @@ export default async function Home() {
     loadBudgetPage(userId, todayIso),
     loadCategoryPayload(userId),
     loadSpending(userId),
+    loadUpcoming(userId, todayIso),
     db.plaidItem.findMany({
       where: { userId },
       select: { id: true, plaidItemId: true, institutionName: true, lastSyncedAt: true },
@@ -82,10 +85,18 @@ export default async function Home() {
 
   const spendTxns = spending.map((t) => ({ date: t.date, amount: t.amount, category: t.primary }));
   const weekly = weeklySpendComparison(spendTxns, todayIso);
+  // Bills and plans still to come this month, by category and by group
+  const stillToCome: Record<string, number> = {};
+  for (const u of upcoming.months[0].upcoming) {
+    for (const key of [u.group, ...(u.categoryId ? [u.categoryId] : [])]) {
+      stillToCome[key] = round2((stillToCome[key] ?? 0) + u.amount);
+    }
+  }
   const comparison = comparisonRows(
     [...budget.nodes, ...budget.unplaced],
     budget.monthlySpend,
-    thisMonthKey
+    thisMonthKey,
+    stillToCome
   );
   const daysInMonth = new Date(today.getUTCFullYear(), today.getUTCMonth() + 1, 0).getDate();
   const bubbles = pickBubbles(
@@ -107,16 +118,26 @@ export default async function Home() {
       group: g.key,
       label: g.label,
       spent: groupTotals(budget.nodes, g.key).spent,
+      upcoming: stillToCome[g.key] ?? 0,
       allocated: allocations[g.key],
     }));
     const unplacedSpent = budget.unplaced.reduce((sum, n) => sum + nodeSpent(n), 0);
-    if (unplacedSpent > 0) {
-      budgetGroups.push({ group: "OTHER", label: "Other", spent: unplacedSpent, allocated: null });
+    const unplacedUpcoming = stillToCome.OTHER ?? 0;
+    if (unplacedSpent > 0 || unplacedUpcoming > 0) {
+      budgetGroups.push({
+        group: "OTHER",
+        label: "Other",
+        spent: unplacedSpent,
+        upcoming: unplacedUpcoming,
+        allocated: null,
+      });
     }
   }
 
   // This Month's Spending table
   const { rows: monthRows } = buildSpendingRows(budgetedTransactions, spending, thisMonthKey, budget.index);
+
+  const categories = categoryOptions([...budget.nodes, ...budget.unplaced]);
 
   // Deposits available to attach to an expense as a repayment
   const credits = buildCreditOptions(budgetedTransactions).slice(0, 40);
@@ -260,12 +281,21 @@ export default async function Home() {
           </section>
         )}
 
+        {budgetGroups && (
+          <ProjectedMonth
+            months={upcoming.months}
+            everyday={upcoming.everyday}
+            todayIso={todayIso}
+            categories={categories}
+          />
+        )}
+
         {hasLinkedBank && (
           <section>
             <h2 className={`mb-4 ${SECTION_TITLE}`}>
               This Month&apos;s Spending
             </h2>
-            <SpendingTable rows={monthRows} monthHref={`/month/${thisMonthKey}`} credits={credits} />
+            <SpendingTable rows={monthRows} monthHref={`/month/${thisMonthKey}`} credits={credits} categories={categories} />
           </section>
         )}
 

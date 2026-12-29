@@ -2,6 +2,7 @@ import { cache } from "react";
 import { db } from "./db";
 import { budgetedTransactionsWhere } from "./budgetScope";
 import { round2 } from "./categories";
+import { NO_RULES, chosenCategory, merchantKeyFor, type CategoryRules } from "./categoryRules";
 import { isRefund, matchRefunds, unusedCredit } from "./refunds";
 
 const CARD_PAYMENT = "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT";
@@ -13,7 +14,13 @@ export type SpendingEntry = {
   date: string;
   /** Net of repayments and refunds. Negative for a refund with no linked purchase. */
   amount: number;
+  /** The full price before any money back; negative for a refund. */
+  gross: number;
+  merchantKey: string;
   isRefund: boolean;
+  /** The category the user chose, for this transaction or its store. */
+  categoryId: string | null;
+  /** Plaid's broad category, or the chosen category's. */
   primary: string | null;
   detail: string | null;
 };
@@ -25,6 +32,7 @@ export type SpendingInput = {
   merchantName: string | null;
   amount: unknown;
   date: Date;
+  categoryId: string | null;
   plaidCategoryPrimary: string | null;
   plaidCategoryDetail: string | null;
   offsetsAsExpense: { amount: unknown }[];
@@ -41,10 +49,14 @@ export type SpendingInput = {
  * - Other refunds come off their category in the month they arrive, down to
  *   zero for that category and month.
  */
-export function netSpending(transactions: SpendingInput[], cardInBudget: boolean): SpendingEntry[] {
+export function netSpending(
+  transactions: SpendingInput[],
+  cardInBudget: boolean,
+  rules: CategoryRules = NO_RULES
+): SpendingEntry[] {
   const entries: SpendingEntry[] = [];
   const spent = new Map<string, number>();
-  const bucket = (e: SpendingEntry) => `${e.detail ?? e.primary}|${e.date.slice(0, 7)}`;
+  const bucket = (e: SpendingEntry) => `${e.categoryId ?? e.detail ?? e.primary}|${e.date.slice(0, 7)}`;
 
   for (const t of transactions) {
     if (cardInBudget && t.plaidCategoryDetail === CARD_PAYMENT) continue;
@@ -55,13 +67,17 @@ export function netSpending(transactions: SpendingInput[], cardInBudget: boolean
     const amount = refund ? -unusedCredit(t) : round2(Math.max(Number(t.amount) - back, 0));
     if (refund && amount === 0) continue;
 
+    const chosen = chosenCategory(t, rules.byMerchant)?.id ?? null;
     const entry = {
       id: t.id,
       name: t.merchantName ?? t.name,
       date: t.date.toISOString().slice(0, 10),
       amount,
+      gross: Number(t.amount),
+      merchantKey: merchantKeyFor(t),
       isRefund: refund,
-      primary: t.plaidCategoryPrimary,
+      categoryId: chosen,
+      primary: chosen ? (rules.primaries[chosen] ?? null) : t.plaidCategoryPrimary,
       detail: t.plaidCategoryDetail,
     };
     entries.push(entry);
@@ -78,6 +94,21 @@ export function netSpending(transactions: SpendingInput[], cardInBudget: boolean
   });
 }
 
+/** Which stores and transactions the user has filed themselves. */
+export const loadCategoryRules = cache(async (userId: string): Promise<CategoryRules> => {
+  const [merchants, categories] = await Promise.all([
+    db.merchantCategory.findMany({
+      where: { userId },
+      select: { merchantKey: true, categoryId: true },
+    }),
+    db.category.findMany({ where: { userId }, select: { id: true, plaidPrimary: true } }),
+  ]);
+  return {
+    byMerchant: Object.fromEntries(merchants.map((m) => [m.merchantKey, m.categoryId])),
+    primaries: Object.fromEntries(categories.map((c) => [c.id, c.plaidPrimary])),
+  };
+});
+
 /**
  * Every entry that counts toward spending, newest first, from the accounts
  * included in the budget. All budget and spending figures should come from
@@ -85,7 +116,8 @@ export function netSpending(transactions: SpendingInput[], cardInBudget: boolean
  * render, because several loaders on a page need it.
  */
 export const loadSpending = cache(async (userId: string): Promise<SpendingEntry[]> => {
-  const [cards, transactions] = await Promise.all([
+  const [rules, cards, transactions] = await Promise.all([
+    loadCategoryRules(userId),
     db.bankAccount.count({
       where: { plaidItem: { userId }, type: "credit", includedInBudget: true },
     }),
@@ -98,6 +130,7 @@ export const loadSpending = cache(async (userId: string): Promise<SpendingEntry[
         merchantName: true,
         amount: true,
         date: true,
+        categoryId: true,
         plaidCategoryPrimary: true,
         plaidCategoryDetail: true,
         offsetsAsExpense: { select: { amount: true } },
@@ -106,7 +139,7 @@ export const loadSpending = cache(async (userId: string): Promise<SpendingEntry[
     }),
   ]);
 
-  return netSpending(transactions, cards > 0);
+  return netSpending(transactions, cards > 0, rules);
 });
 
 /** Link refunds that aren't linked yet to the purchases they reverse. */

@@ -30,6 +30,15 @@ tabs: drag categories between groups and onto each other to nest them, set
 per-category amounts and rollover rules, and configure income, the split and
 where unplanned income goes.
 
+**Bills & subscriptions** (`/bills`) — charges Thyme found repeating in your
+transactions, what's due next, the monthly total, price changes, and ones that
+have probably ended. Hide anything that isn't a bill.
+
+**Projected spending** — a dashboard graph carrying this month or next forward
+with your bills, everyday spending and anything you've planned, plus what's free
+to spend. The Category Comparison and Budget sections can also include what's
+still to come.
+
 **Category detail** — click any category for a modal with six views (bars,
 cumulative, month-by-month, merchants, daily, projection) and a transaction list
 filterable by this month, 6 months, YTD, 1 year or all time.
@@ -39,6 +48,9 @@ filterable by this month, 6 months, YTD, 1 year or all time.
 - **Category profiles.** Categorisation belongs to a profile, so you can keep
   several competing budgets — Uber as a Want in one, nested under Transportation
   in Needs in another — and switch between them.
+- **Remembered stores.** Change a transaction's category from any spending table
+  and Thyme files that store's past and future transactions the same way. You can
+  also change just the one, or undo either.
 - **Rollover.** Opt in per category and an unspent surplus raises next month's
   limit while an overspend eats into it, with an optional cap, an expiry for
   untouched balances, and a manual reset.

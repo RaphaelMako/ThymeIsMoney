@@ -86,4 +86,13 @@ export function groupTotals(nodes: CategoryNode[], group: BudgetGroupKey) {
   return { budget: round2(budget), spent: round2(spent) };
 }
 
+/** A category the user can file a transaction under. */
+export type CategoryOption = { id: string; name: string; group: BudgetGroupKey };
+
+/** Every category in the tree as a flat list, by name. */
+export const categoryOptions = (nodes: CategoryNode[]): CategoryOption[] =>
+  nodes
+    .flatMap((n) => [{ id: n.id, name: n.name, group: n.group }, ...categoryOptions(n.children)])
+    .sort((a, b) => a.name.localeCompare(b.name));
+
 export const round2 = (n: number) => Math.round(n * 100) / 100;

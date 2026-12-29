@@ -11,6 +11,7 @@ import { buildCreditOptions } from "@/lib/refunds";
 import { loadSpending } from "@/lib/spending";
 import { loadBudgetPage } from "@/lib/budgetPage";
 import { currency, monthLabel } from "@/lib/format";
+import { categoryOptions } from "@/lib/categories";
 import { loadCategoryPayload } from "@/lib/categoryPayload";
 import { budgetedTransactionsWhere } from "@/lib/budgetScope";
 
@@ -57,6 +58,7 @@ export default async function MonthPage({ params }: { params: Promise<{ month: s
 
   const { rows, totalSpend } = buildSpendingRows(transactions, spending, month, budget.index);
   const credits = buildCreditOptions(deposits);
+  const categories = categoryOptions([...budget.nodes, ...budget.unplaced]);
 
   return (
     <AppShell monthlyIncome={categoryPayload.monthlyIncome}>
@@ -80,7 +82,7 @@ export default async function MonthPage({ params }: { params: Promise<{ month: s
       <main className="mx-auto flex w-[85%] flex-1 flex-col gap-8 py-8">
         <section>
           <h2 className={`mb-4 ${SECTION_TITLE}`}>Spending</h2>
-          <SpendingTable rows={rows} collapsible={false} credits={credits} />
+          <SpendingTable rows={rows} collapsible={false} credits={credits} categories={categories} />
         </section>
       </main>
     </div>
