@@ -9,7 +9,7 @@ import {
 import { plaidClient, plaidErrorCode, plaidErrorSummary } from "@/lib/plaid";
 import { getCurrentUserId } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { saveAccounts } from "@/lib/bankAccounts";
+import { DISCONNECTED, saveAccounts } from "@/lib/bankAccounts";
 import { linkRefunds } from "@/lib/spending";
 import { needsReconnect, type BankProblem } from "@/lib/bankProblems";
 import { decryptToken, encryptToken, isEncrypted } from "@/lib/tokenCrypto";
@@ -160,7 +160,11 @@ export async function POST(req: Request) {
   try {
     const items = await db.plaidItem.findMany({
       // The fixture importer's stand-in item has no bank behind it
-      where: { userId, NOT: { plaidItemId: { startsWith: "local-fixture" } } },
+      where: {
+        userId,
+        accessToken: { not: DISCONNECTED },
+        NOT: { plaidItemId: { startsWith: "local-fixture" } },
+      },
       include: { bankAccounts: true },
     });
     if (items.length === 0 && !auto) {
@@ -181,8 +185,9 @@ export async function POST(req: Request) {
         console.error(`Error syncing item ${item.id}:`, plaidErrorSummary(error));
         totals.failed += 1;
         const code = plaidErrorCode(error) ?? "UNKNOWN";
-        await db.plaidItem.update({
-          where: { id: item.id },
+        // Matches nothing if the bank was disconnected in the meantime
+        await db.plaidItem.updateMany({
+          where: { id: item.id, accessToken: { not: DISCONNECTED } },
           data: {
             syncError: code,
             // Passing problems can retry at the next check. An expired bank

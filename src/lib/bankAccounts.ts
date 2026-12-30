@@ -1,6 +1,9 @@
 import type { AccountBase } from "plaid";
 import { db } from "./db";
 
+/** Replaces a bank's access token once it's disconnected but its history is kept. */
+export const DISCONNECTED = "";
+
 /**
  * Save a bank's accounts, adding any that are new, and return Plaid account id
  * -> our id. `shared` is the full list the bank shares now; accounts missing

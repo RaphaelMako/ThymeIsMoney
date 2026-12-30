@@ -67,6 +67,8 @@ filterable by this month, 6 months, YTD, 1 year or all time.
   in again.
 - **Adding accounts.** To share an account you opened later, use **Add or remove
   accounts** under Accounts on the dashboard.
+- **Disconnecting a bank.** Under Accounts, **Disconnect** ends the connection at
+  Plaid, and its monthly fee. You choose whether to keep its past transactions.
 - **Account selection.** Untick an account and its transactions stop counting
   toward budgets and spending, while its balance still counts toward net worth.
 - **Savings reads the right way round.** Beating a savings target is good, so it
@@ -103,6 +105,11 @@ copy somewhere safe: without it, every bank has to be linked again.
 
 Sign up at `/login`, then click **Link a bank account**. In sandbox, any
 institution accepts `user_good` / `pass_good` (MFA code `1234`).
+
+## Using it with your real accounts
+
+[docs/private-setup.md](docs/private-setup.md) sets up a private copy with real data
+beside a demo copy for development, each in its own Mac account.
 
 ## Tests
 

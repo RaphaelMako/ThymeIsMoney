@@ -1,15 +1,15 @@
 services:
   db:
     image: postgres:16
-    container_name: thyme-postgres
+    container_name: ${DB_CONTAINER:-thyme-postgres}
     restart: unless-stopped
     environment:
       POSTGRES_USER: thyme
-      POSTGRES_PASSWORD: thyme
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-thyme}
       POSTGRES_DB: thyme
     ports:
       # Loopback only: other devices on the network cannot reach the database
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
     volumes:
       - thyme_pgdata:/var/lib/postgresql/data
 

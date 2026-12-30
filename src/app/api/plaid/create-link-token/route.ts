@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { CountryCode, Products } from "plaid";
 import { plaidClient, plaidErrorSummary } from "@/lib/plaid";
+import { DISCONNECTED } from "@/lib/bankAccounts";
 import { db } from "@/lib/db";
 import { decryptToken } from "@/lib/tokenCrypto";
 import { getCurrentUserId } from "@/lib/auth";
@@ -23,7 +24,9 @@ export async function POST(req: Request) {
       unknown
     >;
     const item =
-      typeof itemId === "string" ? await db.plaidItem.findFirst({ where: { id: itemId, userId } }) : null;
+      typeof itemId === "string" ? await db.plaidItem.findFirst({
+            where: { id: itemId, userId, accessToken: { not: DISCONNECTED } },
+          }) : null;
     if (itemId !== undefined && !item) {
       return NextResponse.json({ error: "Bank not found." }, { status: 404 });
     }

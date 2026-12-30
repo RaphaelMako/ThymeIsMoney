@@ -57,6 +57,10 @@ generated client and will otherwise query dropped columns.
 - **Browser code syncs through `runSync()`** in `src/lib/syncClient.ts`, which
   feeds the bank banner (`BankStatus.tsx`).
 - **Plaid access tokens are encrypted.** Go through `src/lib/tokenCrypto.ts`.
+- **A disconnected bank keeps its row with an empty access token** (`DISCONNECTED`
+  in `src/lib/bankAccounts.ts`). Skip those before calling Plaid.
+- **Real data lives in a separate private copy** (`docs/private-setup.md`). Work
+  only on the demo copy, and never run the private commands in `scripts/thyme.sh`.
 - **Budget scoping:** every other query feeding a budget or spending number goes
   through `budgetedTransactionsWhere()` in `src/lib/budgetScope.ts`, which
   excludes accounts the user unticked. Add new spending queries there too.

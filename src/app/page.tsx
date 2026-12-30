@@ -28,6 +28,8 @@ import { loadSpending } from "@/lib/spending";
 import { loadUpcoming } from "@/lib/upcoming";
 import { GROUP_META } from "@/lib/theme";
 import AccountToggle from "@/components/AccountToggle";
+import DisconnectBank from "@/components/DisconnectBank";
+import { DISCONNECTED } from "@/lib/bankAccounts";
 
 export default async function Home() {
   const session = await auth();
@@ -58,7 +60,7 @@ export default async function Home() {
     loadUpcoming(userId, todayIso),
     db.plaidItem.findMany({
       where: { userId },
-      select: { id: true, plaidItemId: true, institutionName: true, lastSyncedAt: true },
+      select: { id: true, plaidItemId: true, institutionName: true, lastSyncedAt: true, accessToken: true },
       orderBy: { createdAt: "asc" },
     }),
   ]);
@@ -76,6 +78,7 @@ export default async function Home() {
     null
   );
   const plaidBanks = banks.filter((b) => !b.plaidItemId.startsWith("local-fixture"));
+  const canSync = plaidBanks.some((b) => b.accessToken !== DISCONNECTED);
   const hasLinkedBank = bankAccounts.length > 0;
   const chartTransactions = budgetedTransactions.map((t) => ({
     date: t.date.toISOString().slice(0, 10),
@@ -181,7 +184,7 @@ export default async function Home() {
       <main className="mx-auto flex w-[85%] flex-1 flex-col gap-20 pb-20 pt-4">
         <div className="flex flex-wrap items-center gap-3">
           <PlaidLinkButton />
-          {hasLinkedBank && <SyncButton />}
+          {canSync && <SyncButton />}
           {lastSyncedAt && (
             <p className="text-sm text-zinc-500">Last synced {dateTime(lastSyncedAt)}</p>
           )}
@@ -326,7 +329,7 @@ export default async function Home() {
                     <p className="text-xs text-zinc-500">
                       {a.subtype ?? a.type}
                       {a.mask ? ` ••${a.mask}` : ""}
-                      {!a.isShared && " · no longer shared by your bank, not in net worth"}
+                      {!a.isShared && " · no longer connected, not in net worth"}
                     </p>
                   </div>
                   <div className="flex items-center gap-4">
@@ -340,17 +343,40 @@ export default async function Home() {
             </ul>
           )}
           {plaidBanks.length > 0 && (
-            <div className="mt-4 flex flex-wrap gap-3">
-              {plaidBanks.map((b) => (
-                <PlaidLinkButton
-                  key={b.id}
-                  itemId={b.id}
-                  chooseAccounts
-                  label={`Add or remove ${b.institutionName ?? "bank"} accounts`}
-                  variant="quiet"
-                  size="sm"
-                />
-              ))}
+            <div className="mt-6 flex flex-col gap-3">
+              {plaidBanks.map((b) => {
+                const bank = b.institutionName ?? "Your bank";
+                const connected = b.accessToken !== DISCONNECTED;
+                return (
+                  <div key={b.id} className="flex flex-wrap items-center gap-3">
+                    <div className="mr-auto">
+                      <p className="text-sm font-bold text-zinc-900">
+                        {bank}
+                        {!connected && (
+                          <span className="ml-2 font-normal text-zinc-500">Disconnected</span>
+                        )}
+                      </p>
+                      {/* Tells two logins at the same bank apart */}
+                      <p className="text-xs text-zinc-500">
+                        {bankAccounts
+                          .filter((a) => a.plaidItemId === b.id && a.mask)
+                          .map((a) => `••${a.mask}`)
+                          .join(", ")}
+                      </p>
+                    </div>
+                    {connected && (
+                      <PlaidLinkButton
+                        itemId={b.id}
+                        chooseAccounts
+                        label="Add or remove accounts"
+                        variant="quiet"
+                        size="sm"
+                      />
+                    )}
+                    <DisconnectBank itemId={b.id} bank={bank} connected={connected} />
+                  </div>
+                );
+              })}
             </div>
           )}
         </section>

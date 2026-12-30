@@ -56,6 +56,7 @@ model PlaidItem {
   userId          String
   plaidItemId     String   @unique
   /// Encrypted at rest; read and write it through src/lib/tokenCrypto.ts.
+  /// Empty once the bank is disconnected and only its history is kept.
   accessToken     String
   institutionId   String?
   institutionName String?
