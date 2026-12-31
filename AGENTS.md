@@ -59,8 +59,11 @@ generated client and will otherwise query dropped columns.
 - **Plaid access tokens are encrypted.** Go through `src/lib/tokenCrypto.ts`.
 - **A disconnected bank keeps its row with an empty access token** (`DISCONNECTED`
   in `src/lib/bankAccounts.ts`). Skip those before calling Plaid.
-- **Real data lives in a separate private copy** (`docs/private-setup.md`). Work
-  only on the demo copy, and never run the private commands in `scripts/thyme.sh`.
+- **Real data lives in a separate private copy** on the same Mac
+  (`docs/private-setup.md`): `~/Documents/ThymePrivate`, the `thyme-private-db`
+  container, ports 5433 and 3100. It is off limits, however it's reached. Work only
+  on the demo copy, never run the private commands in `scripts/thyme.sh`, and never
+  loosen or work around the hook that blocks it.
 - **Budget scoping:** every other query feeding a budget or spending number goes
   through `budgetedTransactionsWhere()` in `src/lib/budgetScope.ts`, which
   excludes accounts the user unticked. Add new spending queries there too.

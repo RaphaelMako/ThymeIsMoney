@@ -41,9 +41,21 @@ if (process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET) {
   providers.push(Google);
 }
 
+// Browsers share cookies between ports, so without its own names the private copy
+// and the demo copy would sign each other out.
+const cookies =
+  process.env.THYME_COPY === "private"
+    ? {
+        sessionToken: { name: "thyme-private.session-token" },
+        csrfToken: { name: "thyme-private.csrf-token" },
+        callbackUrl: { name: "thyme-private.callback-url" },
+      }
+    : undefined;
+
 export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter: PrismaAdapter(db),
   session: { strategy: "jwt" },
+  cookies,
   providers,
   pages: {
     signIn: "/login",

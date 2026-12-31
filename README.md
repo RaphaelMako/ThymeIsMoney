@@ -109,7 +109,7 @@ institution accepts `user_good` / `pass_good` (MFA code `1234`).
 ## Using it with your real accounts
 
 [docs/private-setup.md](docs/private-setup.md) sets up a private copy with real data
-beside a demo copy for development, each in its own Mac account.
+beside a demo copy for development, and explains what keeps Claude out of it.
 
 ## Tests
 
